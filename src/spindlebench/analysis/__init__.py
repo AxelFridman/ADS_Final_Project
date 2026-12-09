@@ -31,6 +31,9 @@ from spindlebench.analysis.paired import (
 from spindlebench.analysis.regression import rate_ratio
 from spindlebench.analysis.reliability import (
     intraclass_correlation,
+    night_pairs,
+    reliability_summary,
+    reliability_table,
 )
 
 __all__ = [
@@ -48,11 +51,14 @@ __all__ = [
     "hodges_lehmann",
     "intraclass_correlation",
     "multiverse_summary",
+    "night_pairs",
     "night_summary",
     "paired_summary",
     "paired_table",
     "pilot_subjects",
     "rate_ratio",
+    "reliability_summary",
+    "reliability_table",
     "run_multiverse",
     "sign_flip_pvalue",
     "signed_rank_null",

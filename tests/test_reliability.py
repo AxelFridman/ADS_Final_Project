@@ -4,6 +4,9 @@ import pytest
 
 from spindlebench.analysis import (
     intraclass_correlation,
+    night_pairs,
+    reliability_summary,
+    reliability_table,
 )
 
 SHROUT_FLEISS = np.array(
@@ -55,3 +58,47 @@ def test_consistency_interval_covers_the_true_value():
         icc = intraclass_correlation(ratings)
         covered += icc["icc_consistency_low"] <= 0.8 <= icc["icc_consistency_high"]
     assert 0.9 <= covered / 200 <= 0.99
+
+
+def test_night_pairs_keep_subjects_with_both_nights():
+    frame = pd.DataFrame(
+        {
+            "subject": [1, 1, 2, 3, 3],
+            "night": [1, 2, 1, 2, 1],
+            "density": [2.0, 2.5, 3.0, 1.5, 1.0],
+        }
+    )
+    pairs = night_pairs(frame, "density")
+    assert pairs["subject"].tolist() == [1, 3]
+    assert pairs[["first", "second"]].to_numpy().tolist() == [[2.0, 2.5], [1.0, 1.5]]
+    with pytest.raises(ValueError, match="two nights"):
+        night_pairs(frame.assign(night=[1, 2, 3, 1, 2]), "density")
+
+
+def test_reliability_summary_reads_the_ratio_scale():
+    summary = reliability_summary(np.array([1.0, 2.0, 4.0]), np.array([2.0, 4.0, 8.0]))
+    assert summary["n"] == 3
+    assert summary["gmr"] == pytest.approx(2.0)
+    assert summary["log_ratio_sd"] == pytest.approx(0.0)
+    assert summary["loa_low"] == pytest.approx(2.0)
+    assert summary["sdc"] == pytest.approx(0.0)
+    assert summary["spearman"] == pytest.approx(1.0)
+
+
+def test_reliability_table_recovers_night_to_night_noise():
+    frame = pd.concat(
+        [
+            two_nights(500, 0.3, 0.05, shift=0.05, seed=1, variant="steady"),
+            two_nights(500, 0.3, 0.2, shift=0.05, seed=2, variant="noisy"),
+        ]
+    )
+    table = reliability_table(frame, "density", by=("variant",)).set_index("variant")
+    table = table.loc[["steady", "noisy"]]
+    assert table["n"].tolist() == [500, 500]
+    assert table.loc["steady", "gmr"] == pytest.approx(np.exp(0.05), abs=0.01)
+    assert table.loc["noisy", "gmr"] == pytest.approx(np.exp(0.05), abs=0.04)
+    expected_sd = np.sqrt(2.0) * np.array([0.05, 0.2])
+    assert table["log_ratio_sd"].to_numpy() == pytest.approx(expected_sd, rel=0.1)
+    assert table.loc["steady", "icc_consistency"] > 0.9
+    assert table.loc["noisy", "icc_consistency"] < table.loc["steady", "icc_consistency"]
+    assert table.loc["noisy", "sdc"] == pytest.approx(np.expm1(1.96 * expected_sd[1]), rel=0.15)
