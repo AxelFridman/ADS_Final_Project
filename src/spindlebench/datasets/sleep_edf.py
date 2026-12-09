@@ -1,4 +1,8 @@
-"""Loader for the Sleep-EDF Expanded telemetry study (Kemp et al., 2000): temazepam vs placebo."""
+"""Loaders for Sleep-EDF Expanded (Kemp et al., 2000).
+
+The telemetry study pairs a placebo and a temazepam night per subject; the cassette study
+holds up to two drug-free home nights of healthy adults aged 25-101.
+"""
 
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ CHANNELS = ("EEG Fpz-Cz", "EEG Pz-Oz")
 CONDITIONS = ("placebo", "temazepam")
 EPOCH_LENGTH = 30.0
 RECORD_PATTERN = re.compile(r"^ST7(\d{2})(\d)")
+CASSETTE_PATTERN = re.compile(r"^SC4(\d{2})(\d)")
 ANNOTATION_TO_RK = {
     "Sleep stage W": "W",
     "Sleep stage 1": "1",
@@ -36,6 +41,10 @@ def default_root() -> Path:
 
 def telemetry_dir(root: Path | None = None) -> Path:
     return (Path(root) if root is not None else default_root()) / "sleep-telemetry"
+
+
+def cassette_dir(root: Path | None = None) -> Path:
+    return (Path(root) if root is not None else default_root()) / "sleep-cassette"
 
 
 def _excel_time(value: float, datemode: int) -> dt.time:
@@ -71,11 +80,43 @@ def load_subjects(root: Path | None = None) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("subject").reset_index(drop=True)
 
 
+def load_cassette_subjects(root: Path | None = None) -> pd.DataFrame:
+    """Night table from SC-subjects.xls: age, sex (coded F=1, M=2 there) and lights-off time."""
+    import xlrd
+
+    path = (Path(root) if root is not None else default_root()) / "SC-subjects.xls"
+    book = xlrd.open_workbook(path)
+    sheet = book.sheet_by_index(0)
+    rows = []
+    for index in range(sheet.nrows):
+        cells = sheet.row_values(index)
+        if not isinstance(cells[0], float):
+            continue
+        rows.append(
+            {
+                "subject": int(cells[0]),
+                "night": int(cells[1]),
+                "age": int(cells[2]),
+                "sex": "F" if int(cells[3]) == 1 else "M",
+                "lights_off": _excel_time(cells[4], book.datemode),
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["subject", "night"]).reset_index(drop=True)
+
+
 def parse_record_name(name: str) -> tuple[int, int]:
     """Subject number and night number encoded in a telemetry file name (ST7ssN...)."""
     match = RECORD_PATTERN.match(Path(name).name)
     if match is None:
         raise ValueError(f"not a telemetry record name: {name}")
+    return int(match.group(1)), int(match.group(2))
+
+
+def parse_cassette_name(name: str) -> tuple[int, int]:
+    """Subject number and night number encoded in a cassette file name (SC4ssN...)."""
+    match = CASSETTE_PATTERN.match(Path(name).name)
+    if match is None:
+        raise ValueError(f"not a cassette record name: {name}")
     return int(match.group(1)), int(match.group(2))
 
 
@@ -105,6 +146,33 @@ def list_records(root: Path | None = None) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows).sort_values(["subject", "condition"]).reset_index(drop=True)
+
+
+def list_cassette_records(root: Path | None = None) -> pd.DataFrame:
+    """One row per drug-free cassette night, with the columns of `list_records`."""
+    folder = cassette_dir(root)
+    nights = load_cassette_subjects(root).set_index(["subject", "night"])
+    rows = []
+    for psg in sorted(folder.glob("SC4*-PSG.edf")):
+        subject, night = parse_cassette_name(psg.name)
+        hypnograms = sorted(folder.glob(f"{psg.name[:6]}*-Hypnogram.edf"))
+        if not hypnograms or (subject, night) not in nights.index:
+            continue
+        info = nights.loc[(subject, night)]
+        rows.append(
+            {
+                "record": psg.name[:6],
+                "subject": subject,
+                "night": night,
+                "condition": "baseline",
+                "age": int(info["age"]),
+                "sex": info["sex"],
+                "lights_off": info["lights_off"],
+                "psg_path": psg,
+                "hypnogram_path": hypnograms[0],
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["subject", "night"]).reset_index(drop=True)
 
 
 def hypnogram_from_annotations(
