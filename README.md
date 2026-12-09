@@ -24,11 +24,15 @@ python -m venv .venv
 
 ## Data
 
-Neither database is redistributed here. Fetch both (about 1.2 GB) with
+No database is redistributed here. Fetch them all (about 8.4 GB on disk) with
 
 ```bash
-spindlebench download            # or: spindlebench download dreams | sleep-edf
+spindlebench download            # or one of: dreams | sleep-edf | sleep-cassette | a7-example
 ```
+
+The cassette study takes 7.1 GB of that and feeds only the night-to-night reliability
+analysis, so `spindlebench download dreams` and `spindlebench download sleep-edf` (1.3 GB)
+are enough for everything else.
 
 Files land in `data/raw/` (override with `SPINDLEBENCH_DATA_DIR`). Downloads resume after
 interruptions, the Sleep-EDF files are checked against PhysioNet's SHA-256 sums, and the
@@ -38,6 +42,7 @@ DREAMS archive is unpacked with `bsdtar`/`tar`, 7-Zip, `unar` or `unrar`, whiche
 |---|---|---|
 | DREAMS Spindles (Devuyst et al., 2011) | 8 × 30 min excerpts, central channel, spindles scored by 2 experts | Zenodo record 2650142, CC BY-NC-ND 3.0 |
 | Sleep-EDF Expanded, telemetry study (Kemp et al., 2000) | 22 subjects × 2 nights (placebo, temazepam), Fpz-Cz and Pz-Oz, R&K hypnograms | PhysioNet `sleep-edfx` 1.0.0, ODC-By 1.0 |
+| Sleep-EDF Expanded, cassette study (Kemp et al., 2000) | 153 drug-free home nights of 78 healthy adults aged 25–101, Fpz-Cz and Pz-Oz, R&K hypnograms | PhysioNet `sleep-edfx` 1.0.0, ODC-By 1.0 |
 
 Two quirks of DREAMS matter for every number we report: expert 1 only scored the first
 ~1000 s of each excerpt, and expert 2 marked every spindle with a fixed 1 s duration. Both are
