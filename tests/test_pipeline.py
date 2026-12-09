@@ -344,6 +344,24 @@ def test_run_dreams_benchmarks_then_sweeps_thresholds(monkeypatch, capsys):
     assert "f1_tuned" in capsys.readouterr().out
 
 
+def test_run_cassette_processes_nights_then_reliability(monkeypatch, capsys):
+    calls = []
+    nights = pd.DataFrame({"record": ["SC4001", "SC4002", "SC4011"]})
+
+    def run(channels, workers, refresh):
+        calls.append(("run", channels, workers, refresh))
+        return {"nights": nights}
+
+    monkeypatch.setattr("spindlebench.pipeline.run_cassette", run)
+    monkeypatch.setattr(
+        "spindlebench.pipeline.cassette_reliability",
+        lambda frame: calls.append(("reliability", len(frame))),
+    )
+    assert cli.main(["run", "cassette", "--workers", "3"]) == 0
+    assert calls == [("run", ("EEG Fpz-Cz",), 3, False), ("reliability", 3)]
+    assert "3 cassette nights" in capsys.readouterr().out
+
+
 def test_run_simulation_dispatches_to_both_simulation_runs(monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(

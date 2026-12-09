@@ -32,7 +32,8 @@ def _download(args: argparse.Namespace) -> int:
 def _run(args: argparse.Namespace) -> int:
     from spindlebench import pipeline
 
-    targets = ("dreams", "sleep-edf", "simulation") if args.target == "all" else (args.target,)
+    everything = ("dreams", "sleep-edf", "cassette", "simulation")
+    targets = everything if args.target == "all" else (args.target,)
     if "dreams" in targets:
         pooled = pipeline.run_expert_benchmark(refresh=args.refresh)["pooled"]
         best = pooled.sort_values("f1", ascending=False).head(5)
@@ -45,6 +46,14 @@ def _run(args: argparse.Namespace) -> int:
         pipeline.temazepam_multiverse(tables["nights"])
         print(
             f"{tables['nights']['record'].nunique()} nights summarised in {pipeline.results_path('sleep-edf')}"
+        )
+    if "cassette" in targets:
+        channels = tuple(args.channel) if args.channel else pipeline.cassette.CHANNELS
+        tables = pipeline.run_cassette(channels, workers=args.workers, refresh=args.refresh)
+        pipeline.cassette_reliability(tables["nights"])
+        print(
+            f"{tables['nights']['record'].nunique()} cassette nights summarised in "
+            f"{pipeline.results_path('sleep-edf-cassette')}"
         )
     if "simulation" in targets:
         pipeline.run_simulation_benchmark(seeds=tuple(range(args.seeds)), workers=args.workers)
@@ -80,7 +89,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="run a cached analysis and write tables to results/")
     run.add_argument(
-        "target", nargs="?", default="all", choices=("dreams", "sleep-edf", "simulation", "all")
+        "target",
+        nargs="?",
+        default="all",
+        choices=("dreams", "sleep-edf", "cassette", "simulation", "all"),
     )
     run.add_argument("--workers", type=int, default=4, help="parallel processes")
     run.add_argument("--refresh", action="store_true", help="ignore cached detections")
