@@ -255,6 +255,30 @@ def test_run_command_parses_targets_and_channels():
     assert cli.build_parser().parse_args(["run"]).target == "all"
 
 
+def test_run_dreams_benchmarks_then_sweeps_thresholds(monkeypatch, capsys):
+    calls = []
+    pooled = pd.DataFrame(
+        {"variant": ["a7", "rms"], "precision": [0.8, 0.7], "recall": [0.6, 0.5], "f1": [0.7, 0.6]}
+    )
+    tuning = pd.DataFrame(
+        {"detector": ["a7", "a7"], "f1_default": [0.6, 0.7], "f1_tuned": [0.7, 0.7]}
+    )
+
+    def benchmark(refresh):
+        calls.append(("benchmark", refresh))
+        return {"pooled": pooled}
+
+    def sweeps(workers, refresh):
+        calls.append(("sweeps", workers, refresh))
+        return {"tuning": tuning}
+
+    monkeypatch.setattr("spindlebench.pipeline.run_expert_benchmark", benchmark)
+    monkeypatch.setattr("spindlebench.pipeline.run_threshold_sweeps", sweeps)
+    assert cli.main(["run", "dreams", "--workers", "3"]) == 0
+    assert calls == [("benchmark", False), ("sweeps", 3, False)]
+    assert "f1_tuned" in capsys.readouterr().out
+
+
 def test_run_simulation_dispatches_to_both_simulation_runs(monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(
