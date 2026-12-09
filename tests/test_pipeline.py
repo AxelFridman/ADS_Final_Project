@@ -13,12 +13,14 @@ from spindlebench.pipeline import (
     derive,
     detection_plan,
     read_table,
+    run_threshold_sweeps,
     scaled_name,
     slug,
     split_variant,
     temazepam_multiverse,
     write_table,
 )
+from spindlebench.pipeline.expert import sweep_path
 from spindlebench.pipeline.simulated import benchmark_recording, trial_effects
 from spindlebench.pipeline.store import read_object, results_path, write_object
 from spindlebench.pipeline.temazepam import channel_dir
@@ -199,6 +201,45 @@ def test_temazepam_multiverse_covers_every_specification(results):
     assert len(results_table) == 2 * 2
     assert set(results_table["subjects"]) == {"pilot", "all"}
     assert (results / "sleep-edf" / "multiverse_density.csv").exists()
+
+
+@pytest.fixture
+def sweep_excerpts(monkeypatch):
+    recordings = [simulate(SimulationConfig(duration=240.0), seed=seed) for seed in (3, 4, 5)]
+    monkeypatch.setattr("spindlebench.pipeline.expert.dreams.load_all", lambda: recordings)
+    monkeypatch.setattr(
+        "spindlebench.pipeline.expert.gold_standards",
+        lambda found, kind: {r.id: truth_target(r) for r in found},
+    )
+    return recordings
+
+
+def test_threshold_sweeps_count_every_factor_and_tune_out_of_sample(results, sweep_excerpts):
+    factors = (0.8, 1.0, 1.2)
+    tables = run_threshold_sweeps(names=("dual_threshold",), factors=factors, workers=1)
+    counts, curves, tuning = tables["sweep_counts"], tables["sweep_curves"], tables["tuning"]
+    assert len(counts) == len(sweep_excerpts) * len(factors)
+    assert set(counts["detector"]) == {"dual_threshold"}
+    assert counts.groupby("recording")["n_gold"].nunique().eq(1).all()
+    assert sorted(curves["factor"]) == list(factors)
+    assert curves["tp"].sum() == counts["tp"].sum()
+    assert len(tuning) == len(sweep_excerpts)
+    assert set(tuning["chosen"]) <= set(factors)
+    assert (tuning["f1_oracle"] >= tuning["f1_tuned"]).all()
+    for name in ("sweep_counts", "sweep_curves", "tuning"):
+        assert (results / "dreams" / f"{name}.csv").exists()
+
+
+def test_threshold_sweeps_reuse_cached_counts(results, sweep_excerpts, monkeypatch):
+    first = run_threshold_sweeps(names=("dual_threshold",), factors=(1.0,), workers=1)
+    assert sweep_path("dual_threshold", sweep_excerpts[0].id).exists()
+
+    def fail(*args, **kwargs):
+        raise AssertionError("cached counts should not be recomputed")
+
+    monkeypatch.setattr("spindlebench.pipeline.expert.sweep_counts", fail)
+    second = run_threshold_sweeps(names=("dual_threshold",), factors=(1.0,), workers=1)
+    pd.testing.assert_frame_equal(first["sweep_counts"], second["sweep_counts"])
 
 
 def test_run_command_parses_targets_and_channels():

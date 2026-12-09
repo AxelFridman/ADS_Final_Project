@@ -6,6 +6,7 @@ from spindlebench.pipeline.expert import (
     load_expert_results,
     model_path,
     run_expert_benchmark,
+    run_threshold_sweeps,
 )
 from spindlebench.pipeline.simulated import (
     AMPLITUDES,
@@ -59,6 +60,7 @@ __all__ = [
     "run_expert_benchmark",
     "run_simulation_benchmark",
     "run_temazepam",
+    "run_threshold_sweeps",
     "run_virtual_trials",
     "scaled_name",
     "slug",
