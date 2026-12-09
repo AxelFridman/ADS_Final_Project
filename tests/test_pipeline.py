@@ -9,6 +9,8 @@ from spindlebench.ml import FilteredDetector, build_dataset, feature_columns, tr
 from spindlebench.pipeline import (
     BASE,
     FACTORS,
+    cassette_reliability,
+    collect_cassette,
     collect_temazepam,
     derive,
     detection_plan,
@@ -138,34 +140,36 @@ def fake_records():
     return pd.DataFrame(rows)
 
 
+def cache_fake_night(folder, record, channel):
+    nights = pd.DataFrame(
+        {
+            "record": record,
+            "channel": channel,
+            "variant": ["rms", "rms@0.8"],
+            "detector": ["rms", "rms"],
+            "factor": [1.0, 0.8],
+            "stage_set": "N2",
+            "minutes": 200.0,
+            "count": [400, 500],
+            "density": [2.0, 2.5],
+        }
+    )
+    write_table(nights, folder / "nights" / f"{record}.csv")
+    spectral = pd.DataFrame([{"record": record, "channel": channel, "rel_sigma": 0.1}])
+    write_table(spectral, folder / "spectral" / f"{record}.csv")
+    write_table(
+        pd.DataFrame([{"record": record, "N2": 200.0}]), folder / "hypnograms" / f"{record}.csv"
+    )
+    spectrum = pd.DataFrame({"frequency": [1.0, 2.0], "psd": [3.0, 1.0]})
+    write_table(spectrum, folder / "spectra" / f"{record}.csv")
+
+
 def test_collect_temazepam_joins_cached_nights_with_subjects(results):
     records = fake_records()
     channels = ("EEG Fpz-Cz", "EEG Pz-Oz")
     for channel in channels:
-        folder = channel_dir(channel)
         for record in records["record"]:
-            nights = pd.DataFrame(
-                {
-                    "record": record,
-                    "channel": channel,
-                    "variant": ["rms", "rms@0.8"],
-                    "detector": ["rms", "rms"],
-                    "factor": [1.0, 0.8],
-                    "stage_set": "N2",
-                    "minutes": 200.0,
-                    "count": [400, 500],
-                    "density": [2.0, 2.5],
-                }
-            )
-            write_table(nights, folder / "nights" / f"{record}.csv")
-            spectral = pd.DataFrame([{"record": record, "channel": channel, "rel_sigma": 0.1}])
-            write_table(spectral, folder / "spectral" / f"{record}.csv")
-            write_table(
-                pd.DataFrame([{"record": record, "N2": 200.0}]),
-                folder / "hypnograms" / f"{record}.csv",
-            )
-            spectrum = pd.DataFrame({"frequency": [1.0, 2.0], "psd": [3.0, 1.0]})
-            write_table(spectrum, folder / "spectra" / f"{record}.csv")
+            cache_fake_night(channel_dir(channel), record, channel)
     tables = collect_temazepam(channels, records)
     assert len(tables["nights"]) == 6 * 2 * 2
     assert {"subject", "condition", "age"} <= set(tables["nights"].columns)
@@ -177,6 +181,62 @@ def test_collect_temazepam_joins_cached_nights_with_subjects(results):
 def test_each_sleep_edf_study_is_cached_in_its_own_folder(results):
     assert channel_dir("EEG Fpz-Cz") == results / "sleep-edf" / "fpz-cz"
     assert channel_dir("EEG Pz-Oz", "cassette") == results / "sleep-edf-cassette" / "pz-oz"
+
+
+def test_collect_cassette_reads_only_cassette_nights(results):
+    channel = "EEG Fpz-Cz"
+    records = pd.DataFrame(
+        {
+            "record": ["SC4001", "SC4002"],
+            "subject": 0,
+            "night": [1, 2],
+            "condition": "baseline",
+            "age": 33,
+            "sex": "F",
+        }
+    )
+    for record in records["record"]:
+        cache_fake_night(channel_dir(channel, "cassette"), record, channel)
+    cache_fake_night(channel_dir(channel), "ST7011", channel)
+    tables = collect_cassette((channel,), records)
+    assert set(tables["nights"]["record"]) == {"SC4001", "SC4002"}
+    assert {"age", "sex", "night"} <= set(tables["nights"].columns)
+    assert (results / "sleep-edf-cassette" / "nights.csv").exists()
+    assert not (results / "sleep-edf" / "nights.csv").exists()
+
+
+def test_cassette_reliability_ranks_steady_variants_above_noisy_ones(results):
+    rng = np.random.default_rng(0)
+    rows = []
+    for subject in range(30):
+        age = 25 + 2.5 * subject
+        level = 3.0 * 0.85 ** ((age - 25.0) / 10.0)
+        for night in (1, 2):
+            for variant, noise in (("rms", 0.03), ("a7", 0.3)):
+                rows.append(
+                    {
+                        "record": f"SC4{subject:02d}{night}",
+                        "subject": subject,
+                        "night": night,
+                        "age": age,
+                        "sex": "FM"[subject % 2],
+                        "variant": variant,
+                        "detector": variant,
+                        "factor": 1.0,
+                        "channel": "EEG Fpz-Cz",
+                        "stage_set": "N2",
+                        "density": level * np.exp(noise * rng.standard_normal()),
+                    }
+                )
+    tables = cassette_reliability(pd.DataFrame(rows))
+    reliability = tables["reliability"].set_index("variant")
+    assert reliability.loc["rms", "n"] == 30
+    assert reliability.loc["rms", "icc_consistency"] > reliability.loc["a7", "icc_consistency"]
+    assert reliability.loc["rms", "sdc"] < reliability.loc["a7", "sdc"]
+    trend = tables["age_trend"].set_index("variant")
+    assert trend.loc["rms", "pct_per_decade"] == pytest.approx(-15.0, abs=2.0)
+    assert (results / "sleep-edf-cassette" / "reliability_density.csv").exists()
+    assert (results / "sleep-edf-cassette" / "age_trend_density.csv").exists()
 
 
 def test_temazepam_multiverse_covers_every_specification(results):
