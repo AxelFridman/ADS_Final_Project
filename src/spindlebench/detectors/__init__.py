@@ -2,6 +2,7 @@
 
 from spindlebench.detectors.a7 import A7Detector
 from spindlebench.detectors.base import Detector
+from spindlebench.detectors.confirmed import ConfirmedDetector, confirm
 from spindlebench.detectors.consensus import ConsensusDetector, consensus_events, vote_fraction
 from spindlebench.detectors.dual_threshold import DualThresholdDetector
 from spindlebench.detectors.registry import (
@@ -20,11 +21,13 @@ __all__ = [
     "DETECTORS",
     "PRIMARY",
     "A7Detector",
+    "ConfirmedDetector",
     "ConsensusDetector",
     "Detector",
     "DualThresholdDetector",
     "RMSDetector",
     "YASADetector",
+    "confirm",
     "consensus",
     "consensus_events",
     "get_detector",

@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from spindlebench.detectors.a7 import A7Detector
 from spindlebench.detectors.base import Detector
+from spindlebench.detectors.confirmed import ConfirmedDetector
 from spindlebench.detectors.consensus import ConsensusDetector
 from spindlebench.detectors.dual_threshold import DualThresholdDetector
 from spindlebench.detectors.rms import RMSDetector
@@ -31,6 +32,7 @@ DETECTORS: dict[str, Detector] = {
     "yasa_mask": YASADetector(stages=None),
     "a7": A7Detector(),
     "a7_context": A7Detector(context=True),
+    "rms_a7": ConfirmedDetector(primary=RMSDetector(), confirmer=A7Detector()),
 }
 
 DESCRIPTIONS = {
@@ -43,6 +45,7 @@ DESCRIPTIONS = {
     "yasa_mask": "YASA 0.7 defaults with statistics over the analysis stages",
     "a7": "A7 (Lacourse 2019) with its N2 baseline, context classifier off",
     "a7_context": "A7 keeping only detections inside the NREM spectral context",
+    "rms_a7": "Pilot RMS events that overlap at least one A7 detection (A7-confirmed RMS)",
 }
 
 
