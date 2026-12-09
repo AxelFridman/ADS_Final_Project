@@ -26,6 +26,28 @@ def _download(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run(args: argparse.Namespace) -> int:
+    from spindlebench import pipeline
+
+    targets = ("dreams", "sleep-edf", "simulation") if args.target == "all" else (args.target,)
+    if "dreams" in targets:
+        pooled = pipeline.run_expert_benchmark(refresh=args.refresh)["pooled"]
+        best = pooled.sort_values("f1", ascending=False).head(5)
+        print(best[["variant", "precision", "recall", "f1"]].round(3).to_string(index=False))
+    if "sleep-edf" in targets:
+        channels = tuple(args.channel) if args.channel else pipeline.temazepam.CHANNELS
+        tables = pipeline.run_temazepam(channels, workers=args.workers, refresh=args.refresh)
+        pipeline.temazepam_multiverse(tables["nights"])
+        print(
+            f"{tables['nights']['record'].nunique()} nights summarised in {pipeline.results_path('sleep-edf')}"
+        )
+    if "simulation" in targets:
+        pipeline.run_simulation_benchmark(seeds=tuple(range(args.seeds)), workers=args.workers)
+        pipeline.run_virtual_trials(n_trials=args.trials, workers=args.workers)
+        print(f"simulations written to {pipeline.results_path('simulation')}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="spindlebench",
@@ -47,6 +69,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     fetch.add_argument("--workers", type=int, default=6, help="parallel downloads")
     fetch.set_defaults(handler=_download)
+
+    run = commands.add_parser("run", help="run a cached analysis and write tables to results/")
+    run.add_argument(
+        "target", nargs="?", default="all", choices=("dreams", "sleep-edf", "simulation", "all")
+    )
+    run.add_argument("--workers", type=int, default=4, help="parallel processes")
+    run.add_argument("--refresh", action="store_true", help="ignore cached detections")
+    run.add_argument(
+        "--channel", action="append", choices=("EEG Fpz-Cz", "EEG Pz-Oz"), help="Sleep-EDF channel"
+    )
+    run.add_argument("--seeds", type=int, default=3, help="simulated recordings per grid cell")
+    run.add_argument("--trials", type=int, default=20, help="virtual trials per design")
+    run.set_defaults(handler=_run)
     return parser
 
 
