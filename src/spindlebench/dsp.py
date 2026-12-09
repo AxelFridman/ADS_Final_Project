@@ -6,6 +6,7 @@ from typing import Literal
 
 import numpy as np
 from scipy import signal as sps
+from scipy.fft import next_fast_len
 from scipy.integrate import trapezoid
 from scipy.ndimage import uniform_filter1d
 
@@ -67,7 +68,10 @@ def moving_rms(x: np.ndarray, sf: float, window: float) -> np.ndarray:
 
 
 def hilbert_envelope(x: np.ndarray) -> np.ndarray:
-    return np.abs(sps.hilbert(np.asarray(x, dtype=float)))
+    """Amplitude envelope; the FFT is zero-padded to a fast length, which matters for long nights."""
+    x = np.asarray(x, dtype=float)
+    padded = sps.hilbert(x, N=next_fast_len(x.size))
+    return np.abs(padded[: x.size])
 
 
 def moving_correlation(x: np.ndarray, y: np.ndarray, sf: float, window: float) -> np.ndarray:
