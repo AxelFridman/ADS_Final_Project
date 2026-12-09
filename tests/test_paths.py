@@ -14,6 +14,7 @@ def test_default_locations_live_under_project_root(monkeypatch):
     assert paths.data_dir() == root / "data" / "raw"
     assert paths.dreams_dir() == root / "data" / "raw" / "dreams"
     assert paths.sleep_edf_dir() == root / "data" / "raw" / "sleep-edfx"
+    assert paths.a7_example_dir() == root / "data" / "raw" / "a7-example"
     assert paths.results_dir() == root / "results"
     assert paths.figures_dir() == root / "results" / "figures"
 

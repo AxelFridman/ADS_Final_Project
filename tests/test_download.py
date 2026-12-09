@@ -153,3 +153,9 @@ def test_extract_rar_reports_missing_tools(tmp_path, monkeypatch):
     monkeypatch.setattr(download.shutil, "which", lambda name: None)
     with pytest.raises(RuntimeError, match="no tool"):
         download.extract_rar(tmp_path / "archive.rar", tmp_path / "out")
+
+
+def test_a7_example_is_pinned_to_a_commit(tmp_path):
+    sources = download.a7_example_sources(tmp_path)
+    assert all("/e67b6372c96b4d242ba96c18eb6b68d3266bf605/" in source.url for source in sources)
+    assert (tmp_path / "input" / "EEGvector.mat") in [source.destination for source in sources]
