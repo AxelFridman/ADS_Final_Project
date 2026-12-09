@@ -56,14 +56,16 @@ Every analysis is a cached command that writes tables to `results/` (override wi
 ```bash
 spindlebench run dreams        # every variant against the experts, threshold sweeps, the ML filter (~15 min)
 spindlebench run sleep-edf     # 44 nights x 2 channels x 19 variants, spectra, multiverse (~40 min, 5 workers)
+spindlebench run cassette      # 153 drug-free nights x 11 variants on Fpz-Cz: night-to-night reliability, age trend
 spindlebench run simulation    # accuracy grid with confounders and replicated virtual trials
 spindlebench run --workers 6   # everything
 ```
 
-`run dreams` comes first: it saves the filter that `run sleep-edf` applies to the telemetry
-nights. Its threshold sweeps scale every threshold of each primary detector from ×0.5 to ×2 and
-tune the factor leave-one-excerpt-out, so a tuned threshold is always scored on unseen data. Event tables, per-night summaries, N2 spectra and model files stay local, since
-`results/` is not committed.
+`run dreams` comes first: it saves the filter that `run sleep-edf` and `run cassette` apply
+to the Sleep-EDF nights. Its threshold sweeps scale every threshold of each primary detector
+from ×0.5 to ×2 and tune the factor leave-one-excerpt-out, so a tuned threshold is always
+scored on unseen data. Event tables, per-night summaries, N2 spectra and model files stay
+local, since `results/` is not committed.
 
 ## Notebooks
 

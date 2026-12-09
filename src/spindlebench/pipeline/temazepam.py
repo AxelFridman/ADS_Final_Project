@@ -1,8 +1,10 @@
-"""Sleep-EDF telemetry: every variant on all 44 nights, summarised per night, stage set and channel.
+"""Sleep-EDF nights: every variant on each night, summarised per night, stage set and channel.
 
 Each night is processed once per channel and cached: its event tables, the per-variant
 summary, the N2 spectrum and its hypnogram. Nights run in parallel processes and a crashed
 or interrupted run resumes where it stopped, because a night's summary is written last.
+The 44 telemetry nights feed the temazepam analysis; cassette nights are cached in a
+folder of their own, so the two studies never mix.
 """
 
 from __future__ import annotations
@@ -32,14 +34,15 @@ from spindlebench.staging import N2
 CHANNELS = sleep_edf.CHANNELS
 RECORD_COLUMNS = ["record", "subject", "night", "condition", "age", "sex"]
 MULTIVERSE_DIMENSIONS = ("detector", "factor", "channel", "stage_set")
+STUDY_FOLDERS = {"telemetry": "sleep-edf", "cassette": "sleep-edf-cassette"}
 
 
-def sleep_edf_dir() -> Path:
-    return results_path("sleep-edf")
+def sleep_edf_dir(study: str = "telemetry") -> Path:
+    return results_path(STUDY_FOLDERS[study])
 
 
-def channel_dir(channel: str) -> Path:
-    return sleep_edf_dir() / slug(channel.removeprefix("EEG "))
+def channel_dir(channel: str, study: str = "telemetry") -> Path:
+    return sleep_edf_dir(study) / slug(channel.removeprefix("EEG "))
 
 
 def process_night(
@@ -50,7 +53,7 @@ def process_night(
     refresh: bool = False,
 ) -> pd.DataFrame:
     """All variants on one night and channel; returns (and caches) the night summaries."""
-    folder = channel_dir(channel)
+    folder = channel_dir(channel, sleep_edf.study_of(record))
     summary_path = folder / "nights" / f"{record}.csv"
     if summary_path.exists() and not refresh:
         return read_table(summary_path)
@@ -86,10 +89,10 @@ def process_night(
     return nights
 
 
-def _collect(channels: Sequence[str], kind: str) -> pd.DataFrame:
+def _collect(channels: Sequence[str], kind: str, study: str = "telemetry") -> pd.DataFrame:
     frames = []
     for channel in channels:
-        files = sorted((channel_dir(channel) / kind).glob("*.csv"))
+        files = sorted((channel_dir(channel, study) / kind).glob("*.csv"))
         frames += [read_table(path).assign(channel=channel) for path in files]
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
@@ -112,26 +115,33 @@ def run_temazepam(
     return collect_temazepam(channels, records)
 
 
-def collect_temazepam(
-    channels: Sequence[str] = CHANNELS, records: pd.DataFrame | None = None
+def collect_nights(
+    channels: Sequence[str], records: pd.DataFrame, study: str = "telemetry"
 ) -> dict[str, pd.DataFrame]:
-    """Join the cached per-night tables with the subject table and write them."""
-    records = records if records is not None else sleep_edf.list_records()
+    """Join one study's cached per-night tables with its subject table and write them."""
     meta = records[RECORD_COLUMNS]
     tables = {
-        "nights": _collect(channels, "nights"),
-        "spectral": _collect(channels, "spectral"),
-        "hypnograms": _collect(channels[:1], "hypnograms").drop(columns="channel"),
+        "nights": _collect(channels, "nights", study),
+        "spectral": _collect(channels, "spectral", study),
+        "hypnograms": _collect(channels[:1], "hypnograms", study).drop(columns="channel"),
     }
     spectra = []
     for channel in channels:
-        for path in sorted((channel_dir(channel) / "spectra").glob("*.csv")):
+        for path in sorted((channel_dir(channel, study) / "spectra").glob("*.csv")):
             spectra.append(read_table(path).assign(record=path.stem, channel=channel))
     tables["spectra"] = pd.concat(spectra, ignore_index=True)
     tables = {name: meta.merge(frame, on="record") for name, frame in tables.items()}
     for name, frame in tables.items():
-        write_table(frame, sleep_edf_dir() / f"{name}.csv")
+        write_table(frame, sleep_edf_dir(study) / f"{name}.csv")
     return tables
+
+
+def collect_temazepam(
+    channels: Sequence[str] = CHANNELS, records: pd.DataFrame | None = None
+) -> dict[str, pd.DataFrame]:
+    """Join the cached telemetry nights with the subject table and write them."""
+    records = records if records is not None else sleep_edf.list_records()
+    return collect_nights(channels, records, "telemetry")
 
 
 def load_temazepam(names: Sequence[str] = ("nights", "spectral", "hypnograms", "spectra")):
