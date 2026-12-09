@@ -181,6 +181,30 @@ def test_collect_temazepam_joins_cached_nights_with_subjects(results):
 def test_each_sleep_edf_study_is_cached_in_its_own_folder(results):
     assert channel_dir("EEG Fpz-Cz") == results / "sleep-edf" / "fpz-cz"
     assert channel_dir("EEG Pz-Oz", "cassette") == results / "sleep-edf-cassette" / "pz-oz"
+    assert channel_dir("EEG Pz-Oz", artifacts="rejected") == results / "sleep-edf" / "pz-oz-clean"
+    with pytest.raises(ValueError, match="artifacts"):
+        channel_dir("EEG Pz-Oz", artifacts="ignored")
+
+
+def test_collect_temazepam_keeps_both_artifact_arms_apart(results):
+    records = fake_records()
+    channel = "EEG Pz-Oz"
+    for record in records["record"]:
+        cache_fake_night(channel_dir(channel), record, channel)
+        clean = channel_dir(channel, artifacts="rejected")
+        cache_fake_night(clean, record, channel)
+        rejected = pd.DataFrame({"record": record, "stage": ["N2"], "epochs": [3]})
+        write_table(rejected, clean / "rejected" / f"{record}.csv")
+    tables = collect_temazepam((channel,), records)
+    nights = tables["nights"]
+    assert nights.groupby("artifacts").size().to_dict() == {"kept": 12, "rejected": 12}
+    assert set(tables["spectral"]["artifacts"]) == {"kept", "rejected"}
+    assert len(tables["hypnograms"]) == 6
+    assert "artifacts" not in tables["hypnograms"]
+    assert tables["rejected"]["epochs"].sum() == 18
+    only_kept = collect_temazepam((channel,), records, artifacts=("kept",))
+    assert set(only_kept["nights"]["artifacts"]) == {"kept"}
+    assert "rejected" not in only_kept
 
 
 def test_collect_cassette_reads_only_cassette_nights(results):
@@ -196,10 +220,11 @@ def test_collect_cassette_reads_only_cassette_nights(results):
         }
     )
     for record in records["record"]:
-        cache_fake_night(channel_dir(channel, "cassette"), record, channel)
-    cache_fake_night(channel_dir(channel), "ST7011", channel)
+        cache_fake_night(channel_dir(channel, "cassette", "rejected"), record, channel)
+    cache_fake_night(channel_dir(channel, artifacts="rejected"), "ST7011", channel)
     tables = collect_cassette((channel,), records)
     assert set(tables["nights"]["record"]) == {"SC4001", "SC4002"}
+    assert set(tables["nights"]["artifacts"]) == {"rejected"}
     assert {"age", "sex", "night"} <= set(tables["nights"].columns)
     assert (results / "sleep-edf-cassette" / "nights.csv").exists()
     assert not (results / "sleep-edf" / "nights.csv").exists()
