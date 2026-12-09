@@ -269,3 +269,50 @@ Logged while working without review; each entry gives the decision and its reaso
    images only with events, no baseline on the same data, no display-scale reporting.
 2. **The expert comparison uses expert 1 on excerpts 1–6.** Expert 2 vs expert 1 exists only
    there, so this is the strictest like-for-like reference.
+3. **Candidates are reused from `spindlebench run dreams`**, not rebuilt. Every model then judges
+   the exact rows the repo filter judged. This was checked: my cross-validation loop reproduces
+   the repo filter's probabilities exactly (largest difference 0.0).
+4. **The protocol is mirrored, not imported.** `ml.cross_validate` accepts only the repo's model
+   names, so `vision.experiment.cross_validate_estimator` repeats its loop for any scikit-learn
+   estimator. It reuses `out_of_fold` and `best_threshold` unchanged.
+5. **"A-scratch" is a frozen, randomly initialised ResNet-18 with the same logistic head**, over 3
+   initialisation seeds. Against model A, only the weights differ, so the contrast isolates
+   ImageNet pretraining. Training a ResNet-18 from scratch on 428 images would cost more than
+   fine-tuning (see 12) and would mostly measure overfitting.
+6. **The 1D CNN has 4 conv blocks (16–64 filters, kernel 7), about 45 k parameters.** It is trained
+   40 epochs with AdamW (lr 1e-3, weight decay 1e-4), batch 32, BCE with positive-class weight.
+   Augmentation is time shifts of ±0.25 s and gain of 0.9–1.1, as §3.3 specifies. There is no
+   early stopping, since there is no data to spare for a validation split. Epochs and learning
+   rate were set once, before seeing any result.
+7. **1D input = the image's information.** Traces are divided by the same µV spans as the image
+   (±100 µV broad, ±40 µV sigma) and clipped at ±1, so both models see the same clipped amplitude.
+   The candidate extent is the third channel.
+8. **"A + votes" is one logistic on the 512 embedding features plus the 4 votes and the vote
+   count.** It is not a stacked model: stacking would need a second level of inner folds to stay
+   honest.
+9. **The bootstrap resamples excerpts, then candidates within excerpts (2,000 draws).** F1 there
+   comes from candidate labels. For the unperturbed models it equals the re-matched Warby F1 of
+   the leaderboard (checked on model A: 0.757 both ways).
+10. **The display experiment covers model A and the three 1D-CNN seeds.** Window length is changed
+    by re-cutting windows. The image keeps 224 px, so a longer window compresses time, as on a
+    scoring screen; the 1D network takes the longer input through its global pooling.
+11. **No CLI subcommand.** `spindlebench run vision` would require editing Axel's `cli.py`. The
+    entry point is `python -m spindlebench.vision [comparison|statistics|display|gradcam]`; the
+    three lines `cli.py` would need are listed in the status file.
+12. **Fine-tuning ResNet-18's last block was skipped.** It used cached layer-3 features, no
+    augmentation and 20 epochs, and one fit took 170 s. One fold with its 3 inner fits took about
+    11 min, over the 5-min limit; all 8 folds would take about 91 min.
+13. **A small image CNN trained from scratch (the 2D twin of the 1D CNN) was skipped.** It would
+    have been the cleanest image-vs-1D contrast without pretraining. It costs about 64 s per fit,
+    so about 34 min per seed and about 100 min for 3 seeds, over the 30-min limit. The code is in
+    place (`python -m spindlebench.vision comparison --image-cnn`).
+14. **Grad-CAM is computed in closed form.** Model A's head is linear on globally pooled layer-4
+    maps, so Grad-CAM equals ReLU(Σ w_k/σ_k · A_k). The maps are 7 × 7 upsampled to 224 px, so
+    "inside the candidate" is resolved only to about 32 px (0.7 s).
+15. **Sensitivity analysis: regularisation chosen inside the training excerpts.**
+    - The plain 512-feature logistic was overconfident: model A's thresholds sat at 0.02, the
+      floor of the repo's threshold grid.
+    - The `_cv` twins pick the L2 strength (10⁻⁴ … 10) by 5-fold CV on the training rows only.
+    - Thresholds move to 0.13–0.33 and F1 barely changes (model A 0.757 → 0.752; filter without
+      votes 0.789 → 0.795). The conclusions do not depend on this choice.
+    - The `_cv` twins are reported as a sensitivity analysis, not as the primary models.
