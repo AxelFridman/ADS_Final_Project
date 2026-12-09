@@ -28,7 +28,8 @@ def write_table(frame: pd.DataFrame, path: Path) -> Path:
 
 
 def read_table(path: Path) -> pd.DataFrame:
-    return pd.read_csv(path)
+    """A table from write_table: only empty fields are missing, so labels such as 'null' survive."""
+    return pd.read_csv(path, keep_default_na=False, na_values=[""])
 
 
 def write_object(obj: Any, path: Path) -> Path:

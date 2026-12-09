@@ -51,6 +51,14 @@ def test_tables_and_objects_round_trip_under_the_results_folder(results):
     assert read_object(write_object(model, results_path("models", "m.pkl"))) == model
 
 
+def test_tables_keep_labels_that_look_like_missing_values(results):
+    frame = pd.DataFrame(
+        {"design": ["null", "NA", "None", "n/a"], "value": [1.0, np.nan, 3.0, np.nan]}
+    )
+    restored = read_table(write_table(frame, results_path("labels.csv")))
+    pd.testing.assert_frame_equal(restored, frame)
+
+
 def test_variant_names_round_trip():
     assert scaled_name("rms", 0.8) == "rms@0.8"
     assert split_variant("rms@0.8") == ("rms", 0.8)
