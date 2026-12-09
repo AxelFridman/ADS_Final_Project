@@ -16,6 +16,31 @@ def test_parse_record_name_reads_subject_and_night():
         sleep_edf.parse_record_name("SC4001E0-PSG.edf")
 
 
+def test_parse_cassette_name_reads_subject_and_night():
+    assert sleep_edf.parse_cassette_name("SC4001E0-PSG.edf") == (0, 1)
+    assert sleep_edf.parse_cassette_name("SC4822EC-Hypnogram.edf") == (82, 2)
+    with pytest.raises(ValueError):
+        sleep_edf.parse_cassette_name("ST7011J0-PSG.edf")
+
+
+def test_study_of_tells_telemetry_from_cassette_records():
+    assert sleep_edf.study_of("ST7011") == "telemetry"
+    assert sleep_edf.study_of("SC4012") == "cassette"
+    with pytest.raises(ValueError):
+        sleep_edf.study_of("excerpt1")
+
+
+def test_last_sleep_end_ignores_trailing_wake():
+    hypnogram = sleep_edf.hypnogram_from_annotations(
+        [0.0, 60.0, 120.0, 180.0],
+        [60.0, 60.0, 60.0, 600.0],
+        ["Sleep stage W", "Sleep stage 2", "Sleep stage R", "Sleep stage W"],
+    )
+    assert sleep_edf.last_sleep_end(hypnogram) == 180.0
+    awake = sleep_edf.hypnogram_from_annotations([30.0], [90.0], ["Sleep stage W"])
+    assert sleep_edf.last_sleep_end(awake) == 30.0
+
+
 def test_hypnogram_expands_runs_into_thirty_second_epochs():
     hypnogram = sleep_edf.hypnogram_from_annotations(
         [0.0, 60.0, 150.0, 180.0],
@@ -98,3 +123,43 @@ def test_load_night_crops_to_lights_off_and_returns_microvolts():
     assert recording.hypnogram.duration <= recording.duration + 1e-6
     assert recording.stage_minutes(N2) > 60.0
     assert sleep_edf.unknown_fraction(recording) < 0.05
+
+
+requires_cassette = pytest.mark.skipif(
+    not (sleep_edf.default_root() / "SC-subjects.xls").exists(),
+    reason="Sleep-EDF cassette not downloaded",
+)
+
+
+@pytest.mark.data
+@requires_cassette
+def test_cassette_subjects_hold_adults_of_both_sexes():
+    nights = sleep_edf.load_cassette_subjects()
+    assert len(nights) == 153
+    assert nights["subject"].nunique() == 78
+    assert nights["age"].between(25, 101).all()
+    assert set(nights["sex"]) == {"F", "M"}
+
+
+@pytest.mark.data
+@requires_cassette
+def test_cassette_records_are_drug_free_nights_with_telemetry_columns():
+    records = sleep_edf.list_cassette_records()
+    assert len(records) == 153
+    assert set(records["condition"]) == {"baseline"}
+    assert set(records["night"]) == {1, 2}
+    assert list(records.columns) == list(sleep_edf.list_records().columns)
+
+
+@pytest.mark.data
+@requires_cassette
+def test_load_cassette_night_keeps_the_sleep_period():
+    recording = sleep_edf.load_night("SC4001")
+    hypnogram = recording.hypnogram
+    assert recording.sf == 100.0
+    assert recording.meta["database"] == "Sleep-EDF cassette"
+    assert recording.meta["lights_off_offset"] > 0
+    assert recording.duration < 14 * 3600
+    assert recording.stage_minutes(N2) > 60.0
+    trailing = recording.duration - (sleep_edf.last_sleep_end(hypnogram) - hypnogram.onset)
+    assert trailing <= sleep_edf.WAKE_MARGIN + hypnogram.epoch_length

@@ -1,4 +1,4 @@
-"""Reproducible, resumable downloads of the DREAMS Spindles and Sleep-EDF telemetry data."""
+"""Reproducible, resumable downloads of the DREAMS Spindles and Sleep-EDF Expanded data."""
 
 from __future__ import annotations
 
@@ -27,8 +27,13 @@ DREAMS_FILES = (
     "Dreams License.txt",
     "The DREAMS Databases and Assessment Algorithm.pdf",
 )
-SLEEP_EDF_FILES = ("ST-subjects.xls", "SHA256SUMS.txt", "RECORDS")
+SLEEP_EDF_FILES = ("ST-subjects.xls", "SC-subjects.xls", "SHA256SUMS.txt", "RECORDS")
 TELEMETRY_FOLDER = "sleep-telemetry"
+CASSETTE_FOLDER = "sleep-cassette"
+NIGHT_FILES = {
+    TELEMETRY_FOLDER: r"ST7\d{3}[A-Z0-9]{2}-(?:PSG|Hypnogram)\.edf",
+    CASSETTE_FOLDER: r"SC4\d{3}[A-Z0-9]{2}-(?:PSG|Hypnogram)\.edf",
+}
 A7_EXAMPLE_URL = (
     "https://raw.githubusercontent.com/swarby/A7_LacourseSpindleDetector/"
     "e67b6372c96b4d242ba96c18eb6b68d3266bf605/"
@@ -130,9 +135,7 @@ def download_many(sources: Iterable[Source], workers: int = 4, **kwargs) -> list
     return sorted(done)
 
 
-def parse_listing(
-    html: str, pattern: str = r"ST7\d{3}[A-Z0-9]{2}-(?:PSG|Hypnogram)\.edf"
-) -> list[str]:
+def parse_listing(html: str, pattern: str = NIGHT_FILES[TELEMETRY_FOLDER]) -> list[str]:
     """File names linked from a PhysioNet directory listing."""
     names = re.findall(rf'href="({pattern})"', html)
     return sorted(set(names))
@@ -220,34 +223,44 @@ def download_dreams(root: Path | None = None, workers: int = 4, **kwargs) -> Pat
     return extracted
 
 
-def sleep_edf_sources(root: Path, listing: str | None = None) -> list[Source]:
+def sleep_edf_sources(
+    root: Path, listing: str | None = None, folder: str = TELEMETRY_FOLDER
+) -> list[Source]:
     root = Path(root)
     sources = [Source(PHYSIONET_URL + name, root / name) for name in SLEEP_EDF_FILES]
     if listing is None:
-        with urllib.request.urlopen(
-            PHYSIONET_URL + TELEMETRY_FOLDER + "/", timeout=120
-        ) as response:
+        with urllib.request.urlopen(PHYSIONET_URL + folder + "/", timeout=120) as response:
             listing = response.read().decode("utf8", "replace")
-    names = sorted(parse_listing(listing), key=lambda name: ("Hypnogram" not in name, name))
-    sources += [
-        Source(f"{PHYSIONET_URL}{TELEMETRY_FOLDER}/{name}", root / TELEMETRY_FOLDER / name)
-        for name in names
-    ]
+    names = sorted(
+        parse_listing(listing, NIGHT_FILES[folder]),
+        key=lambda name: ("Hypnogram" not in name, name),
+    )
+    sources += [Source(f"{PHYSIONET_URL}{folder}/{name}", root / folder / name) for name in names]
     return sources
 
 
-def download_sleep_edf(root: Path | None = None, workers: int = 8, **kwargs) -> Path:
-    """Fetch the 44 telemetry nights (PSG + hypnogram) and verify them against SHA256SUMS."""
+def download_sleep_edf(
+    root: Path | None = None, workers: int = 8, folder: str = TELEMETRY_FOLDER, **kwargs
+) -> Path:
+    """Fetch one study's nights (PSG + hypnogram) and verify them against SHA256SUMS.
+
+    The default telemetry study holds 44 nights (about 1.1 GB).
+    """
     root = Path(root) if root is not None else paths.sleep_edf_dir()
-    download_many(sleep_edf_sources(root), workers=workers, **kwargs)
-    folder = root / TELEMETRY_FOLDER
-    sums = read_checksums(root / "SHA256SUMS.txt", prefix=f"{TELEMETRY_FOLDER}/")
-    present = {name: digest for name, digest in sums.items() if (folder / name).exists()}
-    mismatched = verify_checksums(folder, present)
+    download_many(sleep_edf_sources(root, folder=folder), workers=workers, **kwargs)
+    target = root / folder
+    sums = read_checksums(root / "SHA256SUMS.txt", prefix=f"{folder}/")
+    present = {name: digest for name, digest in sums.items() if (target / name).exists()}
+    mismatched = verify_checksums(target, present)
     if mismatched:
         raise RuntimeError(f"checksum mismatch for {mismatched}")
-    log.info("verified %d telemetry files", len(present))
-    return folder
+    log.info("verified %d files in %s", len(present), folder)
+    return target
+
+
+def download_sleep_cassette(root: Path | None = None, workers: int = 8, **kwargs) -> Path:
+    """Fetch the 153 drug-free cassette nights (about 7.1 GB) and verify them."""
+    return download_sleep_edf(root, workers=workers, folder=CASSETTE_FOLDER, **kwargs)
 
 
 def a7_example_sources(root: Path) -> list[Source]:

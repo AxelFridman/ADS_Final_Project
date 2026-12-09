@@ -29,12 +29,29 @@ def test_download_dispatches_to_the_selected_dataset(tmp_path, monkeypatch, caps
     assert "DREAMS" in capsys.readouterr().out
 
 
-def test_download_all_includes_the_a7_example(tmp_path, monkeypatch):
+def test_download_all_fetches_every_dataset(tmp_path, monkeypatch):
     calls = []
-    for name in ("download_dreams", "download_sleep_edf", "download_a7_example"):
+    names = (
+        "download_dreams",
+        "download_sleep_edf",
+        "download_sleep_cassette",
+        "download_a7_example",
+    )
+    for name in names:
         monkeypatch.setattr(
             f"spindlebench.datasets.download.{name}",
             lambda root, workers, name=name: calls.append(name) or root,
         )
     assert cli.main(["download", "--root", str(tmp_path)]) == 0
-    assert calls == ["download_dreams", "download_sleep_edf", "download_a7_example"]
+    assert calls == list(names)
+
+
+def test_download_sleep_cassette_fetches_only_the_cassette(tmp_path, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(
+        "spindlebench.datasets.download.download_sleep_cassette",
+        lambda root, workers: calls.append((root, workers)) or root / "sleep-cassette",
+    )
+    assert cli.main(["download", "sleep-cassette", "--root", str(tmp_path)]) == 0
+    assert calls == [(tmp_path / "sleep-edfx", 6)]
+    assert "cassette" in capsys.readouterr().out

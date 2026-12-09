@@ -140,6 +140,20 @@ def test_sources_point_to_the_published_locations(tmp_path):
     assert sleep[-1].destination.parent.name == download.TELEMETRY_FOLDER
 
 
+def test_cassette_sources_keep_only_cassette_nights(tmp_path):
+    listing = (
+        '<a href="SC4001E0-PSG.edf"></a><a href="SC4001EC-Hypnogram.edf"></a>'
+        '<a href="ST7011J0-PSG.edf"></a>'
+    )
+    sources = download.sleep_edf_sources(tmp_path, listing=listing, folder=download.CASSETTE_FOLDER)
+    names = [source.destination.name for source in sources]
+    assert "SC-subjects.xls" in names
+    assert names[-2:] == ["SC4001EC-Hypnogram.edf", "SC4001E0-PSG.edf"]
+    assert "ST7011J0-PSG.edf" not in names
+    assert sources[-1].url == download.PHYSIONET_URL + "sleep-cassette/SC4001E0-PSG.edf"
+    assert sources[-1].destination == tmp_path / "sleep-cassette" / "SC4001E0-PSG.edf"
+
+
 def test_flatten_lifts_a_single_nested_folder(tmp_path):
     nested = tmp_path / "DatabaseSpindles"
     nested.mkdir()
