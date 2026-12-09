@@ -29,6 +29,9 @@ dependencies = [
 dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.4"]
 notebooks = ["jupyter", "ipykernel", "nbclient", "nbformat", "seaborn>=0.13"]
 
+[project.scripts]
+spindlebench = "spindlebench.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
