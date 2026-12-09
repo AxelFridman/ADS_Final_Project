@@ -36,6 +36,10 @@ def sleep_edf_dir() -> Path:
     return data_dir() / "sleep-edfx"
 
 
+def a7_example_dir() -> Path:
+    return data_dir() / "a7-example"
+
+
 def results_dir() -> Path:
     """Root folder of generated artefacts (override with SPINDLEBENCH_RESULTS_DIR)."""
     return _from_env(RESULTS_ENV, project_root() / "results")

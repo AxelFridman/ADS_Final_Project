@@ -29,6 +29,19 @@ DREAMS_FILES = (
 )
 SLEEP_EDF_FILES = ("ST-subjects.xls", "SHA256SUMS.txt", "RECORDS")
 TELEMETRY_FOLDER = "sleep-telemetry"
+A7_EXAMPLE_URL = (
+    "https://raw.githubusercontent.com/swarby/A7_LacourseSpindleDetector/"
+    "e67b6372c96b4d242ba96c18eb6b68d3266bf605/"
+)
+A7_EXAMPLE_FILES = (
+    "input/EEGvector.mat",
+    "input/sleepStaging.mat",
+    "input/artifactVector.mat",
+    "output/EventDetection_example.txt",
+    "output/detectionInfo_example.mat",
+    "output/nremClassifier_example.mat",
+    "LICENSE",
+)
 CHUNK = 1 << 20
 
 Opener = Callable[..., object]
@@ -235,3 +248,14 @@ def download_sleep_edf(root: Path | None = None, workers: int = 8, **kwargs) -> 
         raise RuntimeError(f"checksum mismatch for {mismatched}")
     log.info("verified %d telemetry files", len(present))
     return folder
+
+
+def a7_example_sources(root: Path) -> list[Source]:
+    return [Source(A7_EXAMPLE_URL + name, Path(root) / name) for name in A7_EXAMPLE_FILES]
+
+
+def download_a7_example(root: Path | None = None, workers: int = 4, **kwargs) -> Path:
+    """Fetch the 60 s example and reference output shipped with the A7 MATLAB code (GPL-3.0)."""
+    root = Path(root) if root is not None else paths.a7_example_dir()
+    download_many(a7_example_sources(root), workers=workers, **kwargs)
+    return root

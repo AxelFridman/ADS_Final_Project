@@ -20,6 +20,9 @@ def _download(args: argparse.Namespace) -> int:
     if args.dataset in ("sleep-edf", "all"):
         folder = download.download_sleep_edf(root / "sleep-edfx", workers=args.workers)
         print(f"Sleep-EDF telemetry ready in {folder}")
+    if args.dataset in ("a7-example", "all"):
+        folder = download.download_a7_example(root / "a7-example", workers=args.workers)
+        print(f"A7 reference example ready in {folder}")
     return 0
 
 
@@ -33,7 +36,9 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
 
     fetch = commands.add_parser("download", help="fetch and verify the public datasets")
-    fetch.add_argument("dataset", nargs="?", default="all", choices=("dreams", "sleep-edf", "all"))
+    fetch.add_argument(
+        "dataset", nargs="?", default="all", choices=("dreams", "sleep-edf", "a7-example", "all")
+    )
     fetch.add_argument(
         "--root",
         type=Path,
