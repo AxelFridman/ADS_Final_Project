@@ -174,6 +174,11 @@ def test_collect_temazepam_joins_cached_nights_with_subjects(results):
     assert (results / "sleep-edf" / "nights.csv").exists()
 
 
+def test_each_sleep_edf_study_is_cached_in_its_own_folder(results):
+    assert channel_dir("EEG Fpz-Cz") == results / "sleep-edf" / "fpz-cz"
+    assert channel_dir("EEG Pz-Oz", "cassette") == results / "sleep-edf-cassette" / "pz-oz"
+
+
 def test_temazepam_multiverse_covers_every_specification(results):
     records = fake_records()
     rng = np.random.default_rng(0)
