@@ -38,11 +38,16 @@ def event_stages(events: pd.DataFrame, recording: Recording) -> np.ndarray:
     return labels
 
 
-def describe_events(events: pd.DataFrame, recording: Recording) -> pd.DataFrame:
-    """Events with their stage and the same Warby characteristics for every detector."""
+def describe_events(
+    events: pd.DataFrame, recording: Recording, sigma: np.ndarray | None = None
+) -> pd.DataFrame:
+    """Events with their stage and the same Warby characteristics for every detector.
+
+    Pass the recording's 11-16 Hz signal as `sigma` to reuse it across event tables.
+    """
     described = events[["start", "end", "duration"]].reset_index(drop=True)
     described["stage"] = event_stages(described, recording)
-    characteristics = characterize(described, recording.signal, recording.sf)
+    characteristics = characterize(described, recording.signal, recording.sf, sigma)
     return described.join(characteristics)
 
 

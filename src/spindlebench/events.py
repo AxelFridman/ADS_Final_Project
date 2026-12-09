@@ -125,6 +125,18 @@ def restrict_to_mask(
     return events.loc[keep].reset_index(drop=True)
 
 
+def overlaps_any(events: pd.DataFrame, others: pd.DataFrame) -> np.ndarray:
+    """True for every event that shares any time with at least one of `others`."""
+    if len(events) == 0 or len(others) == 0:
+        return np.zeros(len(events), dtype=bool)
+    order = np.argsort(others["start"].to_numpy(), kind="stable")
+    starts = others["start"].to_numpy()[order]
+    reach = np.maximum.accumulate(others["end"].to_numpy()[order])
+    before_end = np.searchsorted(starts, events["end"].to_numpy(), side="left")
+    latest = reach[np.maximum(before_end - 1, 0)]
+    return (before_end > 0) & (latest > events["start"].to_numpy())
+
+
 def clip_to_window(events: pd.DataFrame, tmin: float, tmax: float) -> pd.DataFrame:
     """Events overlapping [tmin, tmax), with boundaries clipped to the window."""
     overlapping = (events[END] > tmin) & (events[START] < tmax)

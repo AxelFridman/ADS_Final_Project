@@ -1,0 +1,229 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from spindlebench import cli, paths
+from spindlebench.detectors import DETECTORS, PRIMARY
+from spindlebench.events import make_events
+from spindlebench.ml import FilteredDetector, build_dataset, feature_columns, truth_target
+from spindlebench.pipeline import (
+    BASE,
+    FACTORS,
+    collect_temazepam,
+    derive,
+    detection_plan,
+    read_table,
+    scaled_name,
+    slug,
+    split_variant,
+    temazepam_multiverse,
+    write_table,
+)
+from spindlebench.pipeline.simulated import benchmark_recording, trial_effects
+from spindlebench.pipeline.store import read_object, results_path, write_object
+from spindlebench.pipeline.temazepam import channel_dir
+from spindlebench.pipeline.variants import run_plan
+from spindlebench.simulation import SimulationConfig, TrialDesign, simulate
+
+
+@pytest.fixture
+def results(tmp_path, monkeypatch):
+    monkeypatch.setenv(paths.RESULTS_ENV, str(tmp_path / "results"))
+    return tmp_path / "results"
+
+
+def test_slug_makes_file_names():
+    assert slug("EEG Fpz-Cz") == "eeg-fpz-cz"
+    assert slug("rms@0.8") == "rms@0.8"
+    assert slug("rms:k=2.0") == "rms-k-2.0"
+
+
+def test_tables_and_objects_round_trip_under_the_results_folder(results):
+    events = make_events([1.0, 2.0], [1.5, 2.7], peak=[1.2, 2.3])
+    path = write_table(events, results_path("a", "events.csv.gz"))
+    assert path.is_relative_to(results)
+    assert read_table(path).equals(events)
+    model = {"threshold": 0.4}
+    assert read_object(write_object(model, results_path("models", "m.pkl"))) == model
+
+
+def test_variant_names_round_trip():
+    assert scaled_name("rms", 0.8) == "rms@0.8"
+    assert split_variant("rms@0.8") == ("rms", 0.8)
+    assert split_variant("a7_context") == ("a7_context", 1.0)
+
+
+def test_detection_plan_scales_every_primary_detector():
+    plan = detection_plan()
+    assert set(BASE) <= set(plan)
+    for name in PRIMARY:
+        for factor in FACTORS:
+            scaled = plan[scaled_name(name, factor)]
+            for field in DETECTORS[name].threshold_fields:
+                expected = getattr(DETECTORS[name], field) * factor
+                if field in DETECTORS[name].capped_fields:
+                    expected = min(expected, 0.99)
+                assert getattr(scaled, field) == pytest.approx(expected)
+    assert set(detection_plan(factors=())) == set(BASE)
+
+
+@pytest.fixture(scope="module")
+def simulated_night():
+    recording = simulate(SimulationConfig(duration=300.0), seed=21)
+    detections = run_plan(recording, detection_plan(base=(*PRIMARY, "rms_warby"), factors=()))
+    return recording, detections
+
+
+def as_pairs(table):
+    return set(map(tuple, table[["start", "end"]].to_numpy()))
+
+
+def test_derived_variants_follow_their_definitions(simulated_night):
+    recording, detections = simulated_night
+    derived = derive(detections, recording)
+    assert set(derived) == {"a7_context", "consensus", "rms_a7"}
+    assert as_pairs(derived["a7_context"]) <= as_pairs(detections["a7"])
+    assert as_pairs(derived["rms_a7"]) <= as_pairs(detections["rms"])
+    direct = DETECTORS["rms_a7"].detect_recording(recording)
+    assert as_pairs(derived["rms_a7"]) == as_pairs(direct)
+    assert len(derived["consensus"]) <= max(len(detections[name]) for name in PRIMARY)
+
+
+def test_derive_adds_the_filter_when_a_model_is_given(simulated_night):
+    recording, detections = simulated_night
+    others = [simulate(SimulationConfig(duration=300.0), seed=s) for s in (22, 23)]
+    tables = {r.id: run_plan(r, detection_plan(base=PRIMARY, factors=())) for r in others}
+    frame, missed = build_dataset(others, tables, {r.id: truth_target(r) for r in others})
+    model = FilteredDetector.train(frame, feature_columns(PRIMARY), "logistic", missed)
+    derived = derive(detections, recording, model)
+    assert "filtered" in derived
+    assert (derived["filtered"]["probability"] >= model.threshold).all()
+
+
+def test_benchmark_recording_scores_every_variant_and_attributes_false_positives():
+    rows = benchmark_recording(27.0, "all", seed=5, duration=180.0)
+    expected = set(BASE) | {"a7_context", "consensus", "rms_a7"}
+    assert set(rows["detector"]) == expected
+    assert {"fp_alpha", "fp_muscle", "fp_k_complex", "f1", "onset_error"} <= set(rows.columns)
+    assert (rows["tp"] <= rows["n_gold"]).all()
+    assert (rows[["fp_alpha", "fp_muscle", "fp_k_complex"]].sum(axis=1) >= 0).all()
+    assert (rows["amplitude"] == 27.0).all()
+
+
+def test_trial_effects_report_each_detector_and_the_truth():
+    design = TrialDesign(n_subjects=3, duration=60.0, density_effect=0.5)
+    effects = trial_effects("tiny", design, trial=1, detectors=("rms",))
+    assert set(effects["detector"]) == {"rms", "truth"}
+    assert (effects["design"] == "tiny").all()
+    assert (effects["trial"] == 1).all()
+    assert (effects["n_subjects"] == 3).all()
+
+
+def fake_records():
+    rows = []
+    for subject in (1, 2, 4):
+        for night, condition in ((1, "placebo"), (2, "temazepam")):
+            rows.append(
+                {
+                    "record": f"ST7{subject:02d}{night}",
+                    "subject": subject,
+                    "night": night,
+                    "condition": condition,
+                    "age": 30 + subject,
+                    "sex": "F",
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def test_collect_temazepam_joins_cached_nights_with_subjects(results):
+    records = fake_records()
+    channels = ("EEG Fpz-Cz", "EEG Pz-Oz")
+    for channel in channels:
+        folder = channel_dir(channel)
+        for record in records["record"]:
+            nights = pd.DataFrame(
+                {
+                    "record": record,
+                    "channel": channel,
+                    "variant": ["rms", "rms@0.8"],
+                    "detector": ["rms", "rms"],
+                    "factor": [1.0, 0.8],
+                    "stage_set": "N2",
+                    "minutes": 200.0,
+                    "count": [400, 500],
+                    "density": [2.0, 2.5],
+                }
+            )
+            write_table(nights, folder / "nights" / f"{record}.csv")
+            spectral = pd.DataFrame([{"record": record, "channel": channel, "rel_sigma": 0.1}])
+            write_table(spectral, folder / "spectral" / f"{record}.csv")
+            write_table(
+                pd.DataFrame([{"record": record, "N2": 200.0}]),
+                folder / "hypnograms" / f"{record}.csv",
+            )
+            spectrum = pd.DataFrame({"frequency": [1.0, 2.0], "psd": [3.0, 1.0]})
+            write_table(spectrum, folder / "spectra" / f"{record}.csv")
+    tables = collect_temazepam(channels, records)
+    assert len(tables["nights"]) == 6 * 2 * 2
+    assert {"subject", "condition", "age"} <= set(tables["nights"].columns)
+    assert len(tables["hypnograms"]) == 6
+    assert len(tables["spectra"]) == 6 * 2 * 2
+    assert (results / "sleep-edf" / "nights.csv").exists()
+
+
+def test_temazepam_multiverse_covers_every_specification(results):
+    records = fake_records()
+    rng = np.random.default_rng(0)
+    rows = []
+    for row in records.itertuples():
+        for detector, effect in (("rms", 1.3), ("a7", 1.0)):
+            density = (
+                2.0 * (effect if row.condition == "temazepam" else 1.0) * rng.uniform(0.9, 1.1)
+            )
+            rows.append(
+                {
+                    "record": row.record,
+                    "subject": row.subject,
+                    "condition": row.condition,
+                    "detector": detector,
+                    "factor": 1.0,
+                    "channel": "EEG Fpz-Cz",
+                    "stage_set": "N2",
+                    "minutes": 200.0,
+                    "count": round(density * 200),
+                    "density": density,
+                }
+            )
+    results_table = temazepam_multiverse(pd.DataFrame(rows), records, n_boot=200)
+    assert len(results_table) == 2 * 2
+    assert set(results_table["subjects"]) == {"pilot", "all"}
+    assert (results / "sleep-edf" / "multiverse_density.csv").exists()
+
+
+def test_run_command_parses_targets_and_channels():
+    args = cli.build_parser().parse_args(
+        ["run", "sleep-edf", "--channel", "EEG Pz-Oz", "--workers", "2", "--refresh"]
+    )
+    assert (args.target, args.channel, args.workers, args.refresh) == (
+        "sleep-edf",
+        ["EEG Pz-Oz"],
+        2,
+        True,
+    )
+    assert cli.build_parser().parse_args(["run"]).target == "all"
+
+
+def test_run_simulation_dispatches_to_both_simulation_runs(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(
+        "spindlebench.pipeline.run_simulation_benchmark",
+        lambda seeds, workers: calls.append(("benchmark", seeds, workers)),
+    )
+    monkeypatch.setattr(
+        "spindlebench.pipeline.run_virtual_trials",
+        lambda n_trials, workers: calls.append(("trials", n_trials, workers)),
+    )
+    assert cli.main(["run", "simulation", "--seeds", "2", "--trials", "5", "--workers", "3"]) == 0
+    assert calls == [("benchmark", (0, 1), 3), ("trials", 5, 3)]
+    assert "simulations written" in capsys.readouterr().out

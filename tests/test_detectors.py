@@ -6,10 +6,12 @@ from spindlebench.detectors import (
     DETECTORS,
     PRIMARY,
     A7Detector,
+    ConfirmedDetector,
     ConsensusDetector,
     DualThresholdDetector,
     RMSDetector,
     YASADetector,
+    confirm,
     consensus,
     consensus_events,
     get_detector,
@@ -246,3 +248,36 @@ def test_consensus_detector_combines_members(spindle_signal):
     assert recall >= 0.9
     assert precision >= 0.9
     assert detector.scaled(4.0).threshold == pytest.approx(0.99)
+
+
+def test_confirm_keeps_events_that_overlap_a_confirmation():
+    events = make_events([1.0, 5.0, 9.0], [2.0, 6.0, 10.0])
+    confirmations = make_events([1.5, 9.9], [1.6, 12.0])
+    assert confirm(events, confirmations)["start"].tolist() == [1.0, 9.0]
+    assert len(confirm(events, make_events([], []))) == 0
+
+
+def event_pairs(table):
+    return set(map(tuple, table[["start", "end"]].to_numpy()))
+
+
+def test_confirmed_detector_is_a_subset_of_its_primary(spindle_signal):
+    signal, sf, _ = spindle_signal
+    primary = DETECTORS["rms"].detect(signal, sf)
+    confirmed = DETECTORS["rms_a7"].detect(signal, sf)
+    assert event_pairs(confirmed) <= event_pairs(primary)
+    assert len(confirmed) >= 0.9 * len(primary)
+    strict = ConfirmedDetector(confirmer=RMSDetector(k=50.0))
+    assert len(strict.detect(signal, sf)) == 0
+
+
+def test_confirmed_detector_uses_each_member_baseline_on_recordings(spindle_signal):
+    signal, sf, _ = spindle_signal
+    n_epochs = int(np.ceil(signal.size / sf / 30.0))
+    hypnogram = Hypnogram(np.array([N2] * n_epochs, dtype=object), 30.0)
+    recording = Recording("r", signal, sf, "C3", hypnogram=hypnogram)
+    expected = confirm(
+        DETECTORS["rms"].detect_recording(recording), DETECTORS["a7"].detect_recording(recording)
+    )
+    found = DETECTORS["rms_a7"].detect_recording(recording)
+    assert found[["start", "end"]].equals(expected[["start", "end"]])

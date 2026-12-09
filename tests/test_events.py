@@ -90,3 +90,17 @@ def test_clip_shift_and_density():
     assert moved["peak"].tolist() == [1.0, 9.0]
     assert ev.density_per_minute(table, 0.5) == 4.0
     assert np.isnan(ev.density_per_minute(table, 0.0))
+
+
+def test_overlaps_any_agrees_with_brute_force():
+    rng = np.random.default_rng(3)
+    starts = rng.uniform(0, 100, 60)
+    some = ev.make_events(starts, starts + rng.uniform(0.1, 3.0, 60))
+    starts = rng.uniform(0, 100, 40)
+    others = ev.make_events(starts, starts + rng.uniform(0.1, 5.0, 40))
+    brute = [
+        bool(np.any((others["start"] < row.end) & (others["end"] > row.start)))
+        for row in some.itertuples()
+    ]
+    assert ev.overlaps_any(some, others).tolist() == brute
+    assert ev.overlaps_any(some, ev.empty_events()).sum() == 0

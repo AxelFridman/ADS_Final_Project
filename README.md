@@ -43,4 +43,20 @@ Two quirks of DREAMS matter for every number we report: expert 1 only scored the
 ~1000 s of each excerpt, and expert 2 marked every spindle with a fixed 1 s duration. Both are
 handled explicitly (see the design document).
 
+## Running the analyses
+
+Every analysis is a cached command that writes tables to `results/` (override with
+`SPINDLEBENCH_RESULTS_DIR`). Re-running reuses finished work, so interrupted runs resume.
+
+```bash
+spindlebench run dreams        # every detector variant against the experts; trains the ML filter (~1 min)
+spindlebench run sleep-edf     # 44 nights x 2 channels x 19 variants, spectra, multiverse (~40 min, 5 workers)
+spindlebench run simulation    # accuracy grid with confounders and replicated virtual trials
+spindlebench run --workers 6   # everything
+```
+
+`run dreams` comes first: it saves the filter that `run sleep-edf` applies to the telemetry
+nights. Event tables, per-night summaries, N2 spectra and model files stay local, since
+`results/` is not committed.
+
 Work in progress.
