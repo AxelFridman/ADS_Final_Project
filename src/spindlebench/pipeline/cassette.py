@@ -3,7 +3,8 @@
 Each night gets the same processing as a telemetry night, without the threshold-scaled
 variants. Two nights per subject give every variant's night-to-night reliability, the noise
 that a single-night drug comparison has to exceed, and the age range gives a positive
-control, since spindle density falls with age.
+control, since spindle density falls with age. Artifact epochs are rejected by default:
+home recordings carry more of them, and the noise floor should not include them.
 """
 
 from __future__ import annotations
@@ -22,7 +23,8 @@ from spindlebench.pipeline.temazepam import collect_nights, process_night, sleep
 
 STUDY = "cassette"
 CHANNELS = ("EEG Fpz-Cz",)
-DIMENSIONS = ("variant", "detector", "factor", "channel", "stage_set")
+ARTIFACTS = ("rejected",)
+DIMENSIONS = ("variant", "detector", "factor", "channel", "stage_set", "artifacts")
 
 
 def cassette_dir() -> Path:
@@ -34,24 +36,28 @@ def run_cassette(
     workers: int = 4,
     refresh: bool = False,
     filter_path: Path | None = None,
+    artifacts: Sequence[str] = ARTIFACTS,
 ) -> dict[str, pd.DataFrame]:
     """Process every cassette night of every channel and write the cohort-level tables."""
     records = sleep_edf.list_cassette_records()
     filter_path = filter_path if filter_path is not None else model_path()
     Parallel(n_jobs=workers)(
-        delayed(process_night)(record, channel, (), filter_path, refresh)
+        delayed(process_night)(record, channel, (), filter_path, refresh, mode)
+        for mode in artifacts
         for channel in channels
         for record in records["record"]
     )
-    return collect_cassette(channels, records)
+    return collect_cassette(channels, records, artifacts)
 
 
 def collect_cassette(
-    channels: Sequence[str] = CHANNELS, records: pd.DataFrame | None = None
+    channels: Sequence[str] = CHANNELS,
+    records: pd.DataFrame | None = None,
+    artifacts: Sequence[str] = ARTIFACTS,
 ) -> dict[str, pd.DataFrame]:
     """Join the cached cassette nights with age and sex and write them."""
     records = records if records is not None else sleep_edf.list_cassette_records()
-    return collect_nights(channels, records, STUDY)
+    return collect_nights(channels, records, STUDY, artifacts)
 
 
 def load_cassette(
@@ -64,6 +70,7 @@ def cassette_reliability(
     nights: pd.DataFrame, value: str = "density", dimensions: Sequence[str] = DIMENSIONS
 ) -> dict[str, pd.DataFrame]:
     """Night-to-night reliability and the sex-adjusted age trend of `value`, per variant."""
+    dimensions = [d for d in dimensions if d in nights.columns]
     tables = {
         "reliability": reliability_table(nights, value, by=list(dimensions)),
         "age_trend": age_trend(nights, value, by=list(dimensions), covariates=("sex",)),

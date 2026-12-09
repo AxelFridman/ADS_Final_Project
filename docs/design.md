@@ -187,8 +187,16 @@ amplitude 27 ± 11 µV, density about 2.3/min.
 - **Statistics:** Wilcoxon signed-rank (primary), paired t-test, sign test (k of n subjects
   increased), Cohen's dz, Hodges–Lehmann shift and percentage change with bootstrap CIs. As a
   robustness check, a Poisson/negative-binomial GEE on counts with log N2 minutes as offset.
-- **Multiverse:** detector variant × threshold × channel × stage set, shown as a specification
-  curve. Effect sizes are the quantity of interest; p-values are descriptive.
+- **Artifacts:** a night-level mean + k·SD threshold breaks on nights with electrode artifacts.
+  On the Pz-Oz placebo nights of subjects 4 and 6, 16% and 4% of N2/N3 epochs reach 500 µV and
+  RMS finds almost no spindles, which manufactures a drug effect. Every night therefore runs
+  twice: with artifacts kept, and with epochs rejected when their log SD lies beyond 4 scaled
+  MADs of the median sleep epoch or a sample exceeds 500 µV.
+- **Multiverse:** detector variant × threshold × channel × stage set × artifact handling, shown as
+  a specification curve. Effect sizes are the quantity of interest; p-values are descriptive.
+- **Noise floor:** the 153 drug-free cassette nights (78 healthy adults aged 25–101, artifacts
+  rejected) give each variant's night-to-night reliability (ICC, limits of agreement, smallest
+  detectable change) and its age trend, a positive control since spindle density falls with age.
 - **Pilot replication:** the "A7-confirmed RMS" analysis on the same 10 subjects and on all 22.
 - **Agreement:** detectors compared with each other on the nights, as in Warby's Table 1.
 

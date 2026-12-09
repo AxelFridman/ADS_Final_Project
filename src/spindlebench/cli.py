@@ -42,14 +42,20 @@ def _run(args: argparse.Namespace) -> int:
         print(tuning.groupby("detector", sort=False)[["f1_default", "f1_tuned"]].mean().round(3))
     if "sleep-edf" in targets:
         channels = tuple(args.channel) if args.channel else pipeline.temazepam.CHANNELS
-        tables = pipeline.run_temazepam(channels, workers=args.workers, refresh=args.refresh)
+        artifacts = tuple(args.artifacts) if args.artifacts else pipeline.temazepam.ARTIFACT_MODES
+        tables = pipeline.run_temazepam(
+            channels, workers=args.workers, refresh=args.refresh, artifacts=artifacts
+        )
         pipeline.temazepam_multiverse(tables["nights"])
         print(
             f"{tables['nights']['record'].nunique()} nights summarised in {pipeline.results_path('sleep-edf')}"
         )
     if "cassette" in targets:
         channels = tuple(args.channel) if args.channel else pipeline.cassette.CHANNELS
-        tables = pipeline.run_cassette(channels, workers=args.workers, refresh=args.refresh)
+        artifacts = tuple(args.artifacts) if args.artifacts else pipeline.cassette.ARTIFACTS
+        tables = pipeline.run_cassette(
+            channels, workers=args.workers, refresh=args.refresh, artifacts=artifacts
+        )
         pipeline.cassette_reliability(tables["nights"])
         print(
             f"{tables['nights']['record'].nunique()} cassette nights summarised in "
@@ -98,6 +104,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--refresh", action="store_true", help="ignore cached detections")
     run.add_argument(
         "--channel", action="append", choices=("EEG Fpz-Cz", "EEG Pz-Oz"), help="Sleep-EDF channel"
+    )
+    run.add_argument(
+        "--artifacts",
+        action="append",
+        choices=("kept", "rejected"),
+        help="artifact epochs (default: both arms for sleep-edf, rejected for cassette)",
     )
     run.add_argument("--seeds", type=int, default=3, help="simulated recordings per grid cell")
     run.add_argument("--trials", type=int, default=20, help="virtual trials per design")
