@@ -114,14 +114,29 @@ def resample(x: np.ndarray, sf_in: float, sf_out: float) -> np.ndarray:
     return sps.resample_poly(np.asarray(x, dtype=float), ratio.numerator, ratio.denominator)
 
 
+def median_bias(n: int) -> float:
+    """Expected median over mean of n chi-square(2) periodogram values (as in scipy.signal.welch)."""
+    k = np.arange(1, (n - 1) // 2 + 1)
+    return 1.0 + float(np.sum(1.0 / (2 * k + 1) - 1.0 / (2 * k)))
+
+
 def welch_psd(
-    x: np.ndarray, sf: float, segment: float = 4.0, mask: np.ndarray | None = None
+    x: np.ndarray,
+    sf: float,
+    segment: float = 4.0,
+    mask: np.ndarray | None = None,
+    average: str = "mean",
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Welch power spectral density (uV^2/Hz); with a mask, only fully-masked segments count."""
+    """Welch power spectral density (uV^2/Hz); with a mask, only fully-masked segments count.
+
+    ``average="median"`` combines segments by their median, which resists artifacts.
+    """
+    if average not in ("mean", "median"):
+        raise ValueError("average must be 'mean' or 'median'")
     x = np.asarray(x, dtype=float)
     nperseg = window_samples(sf, segment)
     if mask is None:
-        return sps.welch(x, sf, nperseg=min(nperseg, x.size))
+        return sps.welch(x, sf, nperseg=min(nperseg, x.size), detrend="linear", average=average)
     mask = np.asarray(mask, dtype=bool)
     starts = np.arange(0, x.size - nperseg + 1, nperseg // 2)
     usable = [s for s in starts if mask[s : s + nperseg].all()]
@@ -136,6 +151,8 @@ def welch_psd(
         spectrum[1:-1] *= 2.0
         spectra.append(spectrum)
     freqs = np.fft.rfftfreq(nperseg, 1.0 / sf)
+    if average == "median":
+        return freqs, np.median(spectra, axis=0) / median_bias(len(spectra))
     return freqs, np.mean(spectra, axis=0)
 
 
