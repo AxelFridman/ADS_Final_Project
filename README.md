@@ -59,6 +59,15 @@ spindlebench run --workers 6   # everything
 nights. Event tables, per-night summaries, N2 spectra and model files stay local, since
 `results/` is not committed.
 
+## Notebooks
+
+The notebooks in `notebooks/` are committed with their outputs, so they can be read without
+re-running them.
+
+| Notebook | What it shows |
+|---|---|
+| `00_data_tour` | DREAMS staging, agreement between the two experts and spindle shapes; Sleep-EDF subjects, hypnograms, N2 spectra and sleep architecture on placebo vs temazepam nights |
+
 ## Contributing
 
 `main` holds released work and `develop` collects finished features. Branch from `develop`
