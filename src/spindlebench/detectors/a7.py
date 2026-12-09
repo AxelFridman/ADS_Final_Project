@@ -102,12 +102,17 @@ def baseline_zscore(
     n_baseline: int,
     percentiles: tuple[float, float] = (10.0, 90.0),
 ) -> np.ndarray:
-    """z-score every window against its local baseline of valid windows (a7subRelSigPow.m)."""
+    """z-score every window against its local baseline of valid windows (a7subRelSigPow.m).
+
+    A window without any power, such as one inside a flat dropout, has an undefined value.
+    Like MATLAB's prctile, the percentiles skip it; the trimmed baseline statistics leave it
+    out, and its own z-score stays undefined instead of undefining every other window.
+    """
     available = np.flatnonzero(valid)
-    if available.size == 0:
-        return np.full(values.size, np.nan)
     sequence = values[available]
-    low, high = np.percentile(sequence, percentiles, method="hazen")
+    if np.isnan(sequence).all():
+        return np.full(values.size, np.nan)
+    low, high = np.nanpercentile(sequence, percentiles, method="hazen")
     inside = (sequence >= low) & (sequence <= high)
     centre = float(sequence[inside].mean()) if inside.any() else 0.0
     centred = np.where(inside, sequence - centre, 0.0)
