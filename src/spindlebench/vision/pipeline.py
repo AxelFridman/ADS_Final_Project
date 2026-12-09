@@ -12,6 +12,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegressionCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from spindlebench.datasets import dreams
 from spindlebench.detectors import PRIMARY
@@ -113,7 +117,29 @@ def logistic_models(inputs: VisionInputs, seeds: Sequence[int] = SEEDS) -> dict:
             cached_embedding(inputs, False, seed),
             make_model("logistic"),
         )
+    models["filter_no_votes_cv"] = (models["filter_no_votes"][0], tuned_logistic())
+    models["image_pretrained_cv"] = (pretrained, tuned_logistic())
+    for seed in seeds:
+        models[f"image_random_cv_s{seed}"] = (
+            cached_embedding(inputs, False, seed),
+            tuned_logistic(),
+        )
     return models
+
+
+def tuned_logistic():
+    """The repo's logistic model with its L2 strength chosen by 5-fold CV on the training rows."""
+    return make_pipeline(
+        SimpleImputer(strategy="median"),
+        StandardScaler(),
+        LogisticRegressionCV(
+            Cs=np.logspace(-4, 1, 11),
+            cv=5,
+            scoring="neg_log_loss",
+            class_weight="balanced",
+            max_iter=5000,
+        ),
+    )
 
 
 def network_models(inputs: VisionInputs, kinds: Sequence[str], seeds: Sequence[int]) -> dict:
@@ -196,8 +222,12 @@ def default_pairs(names: Sequence[str]) -> list[tuple[str, str]]:
     pairs += [
         ("image_pretrained", m)
         for m in names
-        if m.startswith(("signal_cnn", "image_cnn", "image_random"))
+        if m.startswith(("signal_cnn", "image_cnn", "image_random_s"))
     ]
+    if "image_pretrained_cv" in names:
+        pairs += [("image_pretrained_cv", "filter_no_votes_cv")]
+        pairs += [("image_pretrained_cv", m) for m in names if m.startswith("image_random_cv")]
+        pairs += [("image_pretrained_cv", m) for m in names if m.startswith("signal_cnn")]
     if "image_pretrained_votes" in names:
         pairs.append(("image_pretrained_votes", "image_pretrained"))
     return pairs
