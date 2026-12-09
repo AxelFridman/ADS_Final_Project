@@ -319,3 +319,13 @@ Logged while working without review; each entry gives the decision and its reaso
 16. **README:** one paragraph on how to run the comparison and a row for notebook 05, as Axel's PRs
     do for theirs. README is documentation, not a module, so this is within the "import only"
     rule.
+17. **448-px re-run.** At 224 px a 13 Hz spindle cycle spans about 3.4 px, so the image barely
+    resolves the oscillation. The image models were re-run at 448 px (about 6.9 px per cycle) with
+    the same frozen ResNet-18 and logistic head.
+    - It made things worse: model A fell from 0.757 to 0.714 (ΔF1 −0.043, CI −0.079 to −0.006).
+    - The pretrained network no longer beats random weights at 448 px (ΔF1 −0.023 to −0.002).
+    - Line weight is not the cause: 4-px lines at 448 px gave 0.709.
+    - The likely reason is that frozen ImageNet filters are tuned to the scale of objects at
+      224 px. Using the extra detail would need fine-tuning, which costs about 4× the 224-px
+      estimate (decision 12) and is out of reach on CPU.
+    - 224 px stays the primary display, and 448 px is reported as a sensitivity analysis.
