@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -40,31 +41,60 @@ SEQUENTIAL_BLUE = (
 )
 DIVERGING_POLES = ("#1757ac", "#dc3c3d")
 
-DETECTOR_ORDER = ("rms", "dual_threshold", "yasa", "a7", "ml_filter")
+DETECTOR_ORDER = ("rms", "dual_threshold", "yasa", "a7", "filtered", "rms_a7", "consensus")
+FAMILIES = {
+    "rms_moelle2011": "rms",
+    "rms_warby": "rms",
+    "dual_threshold_nir": "dual_threshold",
+    "yasa_mask": "yasa",
+    "a7_context": "a7",
+}
 DETECTOR_LABELS = {
-    "rms": "RMS (Mölle 2002)",
-    "dual_threshold": "Dual threshold (Andrillon/Ray)",
+    "rms": "RMS (pilot)",
+    "rms_moelle2011": "RMS (Mölle 2011)",
+    "rms_warby": "RMS (Warby a3)",
+    "dual_threshold": "Dual threshold (pilot)",
+    "dual_threshold_nir": "Dual threshold (Nir 2011)",
     "yasa": "YASA",
+    "yasa_mask": "YASA (analysis stages)",
     "a7": "A7 (Lacourse 2019)",
-    "ml_filter": "ML-filtered",
+    "a7_context": "A7 + context",
+    "filtered": "ML filter",
+    "rms_a7": "RMS confirmed by A7",
+    "consensus": "Consensus (Warby)",
+    "truth": "Ground truth",
 }
 EXPERT_COLORS = {"expert1": INK, "expert2": INK_MUTED, "consensus": INK}
 CONDITION_ORDER = ("placebo", "temazepam")
-CONDITION_COLORS = {"placebo": INK_MUTED, "temazepam": CATEGORICAL[6]}
+CONDITION_COLORS = {"placebo": INK_MUTED, "temazepam": CATEGORICAL[7]}
+
+
+def base_name(name: str) -> str:
+    """Detector name without a threshold factor ('rms@0.8') or variant tag ('rms:k=2')."""
+    return re.split(r"[:@]", name, maxsplit=1)[0]
+
+
+def detector_family(name: str) -> str:
+    base = base_name(name)
+    return FAMILIES.get(base, base)
 
 
 def detector_color(name: str) -> str:
-    """Fixed colour per detector, assigned in palette order and never cycled by rank."""
-    base = name.split(":")[0]
-    if base in DETECTOR_ORDER:
-        return CATEGORICAL[DETECTOR_ORDER.index(base)]
+    """Fixed colour per detector family, assigned in palette order and never cycled by rank."""
+    family = detector_family(name)
+    if family in DETECTOR_ORDER:
+        return CATEGORICAL[DETECTOR_ORDER.index(family)]
     return INK_SECONDARY
 
 
 def detector_label(name: str) -> str:
-    base, _, variant = name.partition(":")
+    base = base_name(name)
     label = DETECTOR_LABELS.get(base, base)
-    return f"{label} [{variant}]" if variant else label
+    if "@" in name:
+        return f"{label} ×{name.split('@', 1)[1]}"
+    if ":" in name:
+        return f"{label} [{name.split(':', 1)[1]}]"
+    return label
 
 
 def detector_palette(names: Iterable[str]) -> dict[str, str]:
