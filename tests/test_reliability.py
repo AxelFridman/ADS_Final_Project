@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from spindlebench.analysis import (
+    age_trend,
     intraclass_correlation,
     night_pairs,
     reliability_summary,
@@ -102,3 +103,47 @@ def test_reliability_table_recovers_night_to_night_noise():
     assert table.loc["steady", "icc_consistency"] > 0.9
     assert table.loc["noisy", "icc_consistency"] < table.loc["steady", "icc_consistency"]
     assert table.loc["noisy", "sdc"] == pytest.approx(np.expm1(1.96 * expected_sd[1]), rel=0.15)
+
+
+def test_age_trend_recovers_a_simulated_decline():
+    rng = np.random.default_rng(3)
+    n = 300
+    age = rng.uniform(25, 100, n)
+    level = np.log(4.0) + np.log(0.9) * (age - 25.0) / 10.0 + 0.15 * rng.standard_normal(n)
+    frame = pd.DataFrame(
+        {
+            "variant": "a",
+            "subject": np.repeat(np.arange(n), 2),
+            "night": np.tile([1, 2], n),
+            "age": np.repeat(age, 2),
+            "density": np.exp(np.repeat(level, 2) + 0.05 * rng.standard_normal(2 * n)),
+        }
+    )
+    trend = age_trend(frame, "density", by=("variant",)).iloc[0]
+    assert trend["variant"] == "a"
+    assert trend["n"] == n
+    assert trend["pct_per_decade"] == pytest.approx(-10.0, abs=1.5)
+    assert trend["pct_low"] < -10.0 < trend["pct_high"]
+    assert trend["p"] < 1e-6
+    assert trend["spearman"] < -0.5
+
+
+def test_age_trend_adjusts_for_covariates():
+    rng = np.random.default_rng(4)
+    n = 400
+    female = rng.random(n) < 0.5
+    age = np.where(female, rng.uniform(55, 100, n), rng.uniform(25, 70, n))
+    level = np.log(4.0) - 0.1 * age / 10.0 + np.log(1.5) * female + 0.1 * rng.standard_normal(n)
+    frame = pd.DataFrame(
+        {
+            "subject": np.arange(n),
+            "age": age,
+            "sex": np.where(female, "F", "M"),
+            "density": np.exp(level),
+        }
+    )
+    expected = 100.0 * np.expm1(-0.1)
+    crude = age_trend(frame, "density").iloc[0]
+    adjusted = age_trend(frame, "density", covariates=("sex",)).iloc[0]
+    assert adjusted["pct_per_decade"] == pytest.approx(expected, abs=1.0)
+    assert abs(crude["pct_per_decade"] - expected) > 3.0

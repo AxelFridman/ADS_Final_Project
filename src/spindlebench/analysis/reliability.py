@@ -1,9 +1,11 @@
-"""Night-to-night reliability of per-night measures.
+"""Night-to-night reliability of per-night measures, and their trend with age.
 
 Two drug-free nights of the same person bound what a single-night comparison can resolve:
 the spread of their log ratio is the noise that any paired drug effect has to exceed. The
 intraclass correlations follow Shrout and Fleiss (1979): ICC(3,1) measures consistency,
-ICC(2,1) absolute agreement, and the F-based interval is given for the former.
+ICC(2,1) absolute agreement, and the F-based interval is given for the former. The age
+trend regresses each subject's mean log value on age; spindle density declines with age,
+so a detector that misses the decline is suspect.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from collections.abc import Iterator, Sequence
 
 import numpy as np
 import pandas as pd
+import statsmodels.formula.api as smf
 from scipy import stats
 
 Z_95 = float(stats.norm.ppf(0.975))
@@ -124,4 +127,51 @@ def reliability_table(
         {**keys, **reliability_summary(group["first"], group["second"])}
         for keys, group in _groups(pairs, by)
     ]
+    return pd.DataFrame(rows)
+
+
+def _term(frame: pd.DataFrame, column: str) -> str:
+    return column if pd.api.types.is_numeric_dtype(frame[column]) else f"C({column})"
+
+
+def age_trend(
+    frame: pd.DataFrame,
+    value: str,
+    by: Sequence[str] = (),
+    subject: str = "subject",
+    age: str = "age",
+    covariates: Sequence[str] = (),
+    alpha: float = 0.05,
+) -> pd.DataFrame:
+    """Percent change per decade of age in each subject's geometric mean `value`.
+
+    Nights with a non-positive value are dropped; the remaining nights of a subject are
+    averaged on the log scale and regressed on age in decades (OLS), with `covariates`
+    such as sex added as further terms.
+    """
+    data = frame.loc[frame[value] > 0, [*by, subject, age, *covariates, value]].copy()
+    data["log_value"] = np.log(data[value].to_numpy(dtype=float))
+    fixed = {column: (column, "first") for column in (age, *covariates)}
+    subjects = (
+        data.groupby([*by, subject], sort=False)
+        .agg(log_value=("log_value", "mean"), **fixed)
+        .reset_index()
+    )
+    subjects["decades"] = subjects[age] / 10.0
+    formula = " + ".join(["log_value ~ decades", *(_term(subjects, c) for c in covariates)])
+    rows = []
+    for keys, group in _groups(subjects, by):
+        fit = smf.ols(formula, data=group).fit()
+        low, high = fit.conf_int(alpha).loc["decades"]
+        rows.append(
+            {
+                **keys,
+                "n": int(fit.nobs),
+                "pct_per_decade": float(100.0 * np.expm1(fit.params["decades"])),
+                "pct_low": float(100.0 * np.expm1(low)),
+                "pct_high": float(100.0 * np.expm1(high)),
+                "p": float(fit.pvalues["decades"]),
+                "spearman": float(stats.spearmanr(group[age], group["log_value"]).statistic),
+            }
+        )
     return pd.DataFrame(rows)

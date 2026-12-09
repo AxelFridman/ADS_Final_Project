@@ -30,6 +30,7 @@ from spindlebench.analysis.paired import (
 )
 from spindlebench.analysis.regression import rate_ratio
 from spindlebench.analysis.reliability import (
+    age_trend,
     intraclass_correlation,
     night_pairs,
     reliability_summary,
@@ -42,6 +43,7 @@ __all__ = [
     "PLACEBO",
     "SPECTRAL_BANDS",
     "STAGE_SETS",
+    "age_trend",
     "bootstrap_interval",
     "compare",
     "complete_subjects",
