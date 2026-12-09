@@ -12,4 +12,7 @@ detectors in four complementary ways:
 4. **Pharmacological case study**: whether the temazepam effect on spindle density in the
    Sleep-EDF telemetry recordings depends on the detector you choose.
 
+The literature basis, the options we considered and the decisions we took are in
+[docs/design.md](docs/design.md).
+
 Work in progress.
