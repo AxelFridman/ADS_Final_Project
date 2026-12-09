@@ -75,3 +75,28 @@ def test_welch_psd_with_mask_and_band_power():
     assert dsp.band_power(freqs, psd, (11, 16)) == pytest.approx(8.0, rel=0.1)
     with pytest.raises(ValueError):
         dsp.welch_psd(x, SF, segment=4.0, mask=np.zeros(x.size, dtype=bool))
+
+
+@pytest.mark.parametrize("average", ["mean", "median"])
+def test_masked_welch_equals_scipy_with_linear_detrending(average):
+    from scipy import signal as sps
+
+    x = np.random.default_rng(0).standard_normal(round(300 * SF))
+    _, ours = dsp.welch_psd(x, SF, 4.0, np.ones(x.size, dtype=bool), average=average)
+    _, reference = sps.welch(x, SF, nperseg=400, detrend="linear", average=average)
+    assert ours == pytest.approx(reference, rel=1e-9)
+    assert dsp.welch_psd(x, SF, 4.0, average=average)[1] == pytest.approx(reference, rel=1e-9)
+
+
+def test_median_welch_resists_a_burst_artifact():
+    x = np.random.default_rng(1).standard_normal(round(300 * SF))
+    x[10_000:10_400] += 200.0 * np.random.default_rng(2).standard_normal(400)
+    mask = np.ones(x.size, dtype=bool)
+    _, mean_psd = dsp.welch_psd(x, SF, 4.0, mask, average="mean")
+    _, median_psd = dsp.welch_psd(x, SF, 4.0, mask, average="median")
+    white = 2.0 / SF
+    assert np.median(median_psd[1:-1]) == pytest.approx(white, rel=0.15)
+    assert np.median(mean_psd[1:-1]) > 10 * white
+    with pytest.raises(ValueError, match="average"):
+        dsp.welch_psd(x, SF, average="max")
+    assert dsp.median_bias(1) == 1.0
