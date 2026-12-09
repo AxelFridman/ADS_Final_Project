@@ -357,3 +357,33 @@ Logged while working without review; each entry gives the decision and its reaso
       from the traces when made to look at them. The stacked layout stays primary; the others
       are reported as a sensitivity analysis. The near-trace share is coarse, since a layer-4
       cell is 32 px and the 16-px band around the traces covers about half the image.
+19. **Tight scale and one image per trace.** The ±100 / ±40 µV spans are wide for DREAMS: a
+    window's largest broad deflection is about 60 µV (median) and its largest sigma deflection
+    about 20 µV, so each trace used only the middle of its panel. Omer chose a tighter display
+    (±60 / ±20 µV) with each trace as its own image, read by the network one at a time.
+    - `tight`: the stacked image at ±60 / ±20 µV. `split`: its two panels as two 112 × 224 images,
+      each embedded on its own and the two 512-feature vectors concatenated, so traces never
+      overlap. `channels_tight`: the channels layout at the tight scale, for the other reading
+      of "separate channels". `split_unshaded`: `split` without the candidate shading.
+    - The shading marks where the detectors found the candidate, not the expert label; 142 of
+      the 428 shaded candidates are not spindles. It was removed in `split_unshaded` to check
+      that it is not a shortcut.
+
+    | Layout | Model A F1 (union) | vs stacked (ΔF1, 95 % CI) | vs random weights |
+    |---|---|---|---|
+    | stacked (primary) | 0.757 | — | +0.028 to +0.046 |
+    | tight | 0.711 | −0.046 (−0.085 to −0.009) | −0.011 to +0.015 |
+    | split | 0.726 | −0.031 (−0.067 to 0.000) | −0.003 to +0.006 |
+    | split_unshaded | 0.722 | −0.035 (−0.072 to −0.004) | −0.007 to +0.009 |
+    | channels_tight | 0.699 | −0.058 (−0.119 to −0.011) | −0.033 to −0.014 |
+
+    - Grad-CAM now puts the evidence on the candidate: 1.4–1.5 × its share of the width for
+      true positives, against 0.7 in the stacked layout. With the tight scale the traces cover
+      most of the image, so the near-trace ratio (about 1.0) no longer says much.
+    - The shading is not a shortcut: without it F1 is the same (0.722 vs 0.726).
+    - No layout beats the stacked one, and with every tighter display ImageNet weights stop
+      beating random ones. One explanation, not tested: clipping at ±60 / ±20 µV hides the
+      large deflections (K-complexes, artefacts) that help reject false candidates, which the
+      wide stacked display still shows.
+    - The stacked layout stays primary; every other layout is reported as a sensitivity
+      analysis, and the answer to the research question is the same in all of them.
