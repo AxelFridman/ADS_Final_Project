@@ -77,6 +77,7 @@ re-running them.
 | Notebook | What it shows |
 |---|---|
 | `00_data_tour` | DREAMS staging, agreement between the two experts and spindle shapes; Sleep-EDF subjects, hypnograms, N2 spectra and sleep architecture on placebo vs temazepam nights |
+| `01_simulation_benchmark` | Detectors on simulated EEG with known spindles: the simulation next to real Fpz-Cz spectra, recall and precision by spindle amplitude, the published variants, how counts follow amplitude, which confounders cost F1 and which become false positives, timing errors; replicated virtual crossover trials with type-I error, power and effects that appear without any new spindle; and background changes of temazepam's size with the spindles held fixed, set beside each detector's real temazepam effect |
 | `02_dreams_benchmark` | Every detector variant against the DREAMS experts: leaderboard, density tracking, what each detector misses, timing, threshold sweeps with leave-one-out tuning, the choice of gold standard and pairwise agreement |
 | `03_false_positive_filter` | The learned false-positive filter: the candidate pool and its recall ceiling, which vote patterns are real spindles, a grid of models scored leave-one-excerpt-out, precision-recall and the threshold choice, calibration, feature importance, the learning curve, per-excerpt comparison with A7 and voting, examples of each outcome, and how it transfers to Sleep-EDF nights |
 
