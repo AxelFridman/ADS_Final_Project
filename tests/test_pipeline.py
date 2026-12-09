@@ -336,12 +336,15 @@ def test_run_command_parses_targets_and_channels():
     args = cli.build_parser().parse_args(
         ["run", "sleep-edf", "--channel", "EEG Pz-Oz", "--workers", "2", "--refresh"]
     )
-    assert (args.target, args.channel, args.workers, args.refresh) == (
+    assert (args.target, args.channel, args.workers, args.refresh, args.artifacts) == (
         "sleep-edf",
         ["EEG Pz-Oz"],
         2,
         True,
+        None,
     )
+    args = cli.build_parser().parse_args(["run", "cassette", "--artifacts", "kept"])
+    assert args.artifacts == ["kept"]
     assert cli.build_parser().parse_args(["run"]).target == "all"
 
 
@@ -373,8 +376,8 @@ def test_run_cassette_processes_nights_then_reliability(monkeypatch, capsys):
     calls = []
     nights = pd.DataFrame({"record": ["SC4001", "SC4002", "SC4011"]})
 
-    def run(channels, workers, refresh):
-        calls.append(("run", channels, workers, refresh))
+    def run(channels, workers, refresh, artifacts):
+        calls.append(("run", channels, workers, refresh, artifacts))
         return {"nights": nights}
 
     monkeypatch.setattr("spindlebench.pipeline.run_cassette", run)
@@ -383,7 +386,7 @@ def test_run_cassette_processes_nights_then_reliability(monkeypatch, capsys):
         lambda frame: calls.append(("reliability", len(frame))),
     )
     assert cli.main(["run", "cassette", "--workers", "3"]) == 0
-    assert calls == [("run", ("EEG Fpz-Cz",), 3, False), ("reliability", 3)]
+    assert calls == [("run", ("EEG Fpz-Cz",), 3, False, ("rejected",)), ("reliability", 3)]
     assert "3 cassette nights" in capsys.readouterr().out
 
 
