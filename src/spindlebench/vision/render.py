@@ -2,12 +2,14 @@
 
 The stacked layout draws both traces in one grey image with a blank band between them; the
 channels layout gives each trace the full image height in its own colour channel, with the
-candidate shading in the third, so no part of the image is empty by construction.
+candidate shading in the third, so no part of the image is empty by construction. The split
+layout cuts the stacked image into its two panels, one image per trace, each with the candidate
+shading, to be read by the network one at a time.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -34,6 +36,7 @@ class Display:
     gain: float = 1.0
     thickness: int = 2
     layout: str = "stacked"
+    shade: bool = True
 
     def spans(self) -> tuple[float, float]:
         return self.broad_span / self.gain, self.sigma_span / self.gain
@@ -71,13 +74,18 @@ def candidate_columns(extent: np.ndarray, width: int) -> np.ndarray:
 
 
 def render(window: np.ndarray, display: Display = Display()) -> np.ndarray:
-    """One image in [0, 1]: (size, size) when stacked, (3, size, size) in the channels layout."""
+    """One image in [0, 1]: (size, size) stacked, (3, size, size) channels, (2, size/2, size) split."""
     if display.layout == "channels":
         return render_channels(window, display)
+    if display.layout == "split":
+        image = render(window, replace(display, layout="stacked"))
+        half = display.size // 2
+        return np.stack([image[:half], image[half:]])
     broad, sigma, extent = np.asarray(window, dtype=float)
     size = display.size
     image = np.full((size, size), PAPER, dtype=np.float32)
-    image[:, candidate_columns(extent, size)] = SHADE
+    if display.shade:
+        image[:, candidate_columns(extent, size)] = SHADE
     top, bottom = image[: size // 2], image[size // 2 :]
     broad_span, sigma_span = display.spans()
     draw_trace(top, broad, broad_span, display.thickness)
@@ -93,15 +101,18 @@ def render_channels(window: np.ndarray, display: Display = Display()) -> np.ndar
     broad_span, sigma_span = display.spans()
     draw_trace(image[0], broad, broad_span, display.thickness)
     draw_trace(image[1], sigma, sigma_span, display.thickness)
-    image[2][:, candidate_columns(extent, size)] = SHADE
+    if display.shade:
+        image[2][:, candidate_columns(extent, size)] = SHADE
     return image
 
 
 def render_many(windows: np.ndarray, display: Display = Display()) -> np.ndarray:
-    """Images of shape (n, size, size), or (n, 3, size, size) in the channels layout."""
+    """Images of shape (n, *shape of one rendered image)."""
     shape = (display.size, display.size)
     if display.layout == "channels":
         shape = (3, *shape)
+    elif display.layout == "split":
+        shape = (2, display.size // 2, display.size)
     out = np.empty((len(windows), *shape), dtype=np.float32)
     for i, window in enumerate(windows):
         out[i] = render(window, display)

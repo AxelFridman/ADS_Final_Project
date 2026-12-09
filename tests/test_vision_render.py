@@ -159,3 +159,66 @@ def test_channels_gain_makes_a_deflection_taller():
 def test_default_layout_still_renders_a_grey_image():
     assert Display().layout == "stacked"
     assert render(blank((100, 200)), Display(size=64)).shape == (64, 64)
+
+
+def varied_window():
+    window = blank((100, 200))
+    window[0] = 60.0 * np.sin(2 * np.pi * np.arange(N) / 80.0)
+    window[1] = 20.0 * np.cos(2 * np.pi * np.arange(N) / 50.0)
+    return window
+
+
+def test_split_image_shape_dtype_and_range():
+    image = render(varied_window(), Display(size=64, layout="split"))
+    assert image.shape == (2, 32, 64)
+    assert image.dtype == np.float32
+    assert image.min() >= 0.0
+    assert image.max() <= 1.0
+
+
+def test_split_panels_are_the_stacked_image_cut_in_halves():
+    window = varied_window()
+    stacked = render(window, Display(size=64, broad_span=60.0, sigma_span=20.0))
+    split = render(window, Display(size=64, broad_span=60.0, sigma_span=20.0, layout="split"))
+    assert np.array_equal(split[0], stacked[:32])
+    assert np.array_equal(split[1], stacked[32:])
+
+
+def test_render_many_split_stacks_two_panel_images():
+    out = render_many(np.zeros((4, 3, N)), Display(size=64, layout="split"))
+    assert out.shape == (4, 2, 32, 64)
+    assert out.dtype == np.float32
+
+
+def test_render_many_split_matches_render_of_each_window():
+    windows = np.stack([varied_window(), blank((50, 150))])
+    display = Display(size=64, layout="split")
+    out = render_many(windows, display)
+    for window, image in zip(windows, out, strict=True):
+        assert np.array_equal(image, render(window, display))
+
+
+def test_shade_is_on_by_default_and_shades_candidate_columns():
+    assert Display().shade is True
+    image = render(blank((100, 200)), Display(size=64))
+    columns = candidate_columns(blank((100, 200))[2], 64)
+    assert (image == SHADE).any()
+    assert np.all(image[:, columns & (image != INK).all(axis=0)] == SHADE)
+
+
+def test_shade_off_draws_no_shade_in_any_layout():
+    window = varied_window()
+    for layout in ("stacked", "channels", "split"):
+        shaded = render(window, Display(size=64, layout=layout))
+        plain = render(window, Display(size=64, layout=layout, shade=False))
+        assert (shaded == SHADE).any()
+        assert not (plain == SHADE).any()
+
+
+def test_shade_off_keeps_the_same_ink_pixels():
+    window = varied_window()
+    for layout in ("stacked", "channels", "split"):
+        shaded = render(window, Display(size=64, layout=layout))
+        plain = render(window, Display(size=64, layout=layout, shade=False))
+        assert np.array_equal(shaded == INK, plain == INK)
+        assert set(np.unique(plain)) <= {INK, PAPER}

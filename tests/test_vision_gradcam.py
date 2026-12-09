@@ -181,3 +181,86 @@ def test_evidence_regions_ink_radius_scales_with_image_size():
     image = grey_image(size=28)
     out = gradcam.evidence_regions(np.ones((1, 28, 28)), windows(1), images=image[None])
     assert out.loc[0, "ink_area"] == pytest.approx(25 / 28**2)
+
+
+def head_model(seed=0, columns=1024):
+    rng = np.random.default_rng(seed)
+    x = rng.normal(1.0, 2.0, (40, columns))
+    return fitted_logistic(x, np.arange(40) % 2)
+
+
+def split_images(n=3, size=64):
+    return render_many(windows(n), Display(size=size, layout="split"))
+
+
+def test_raw_cams_keep_a_non_square_resolution():
+    backbone = nets.resnet_backbone(False)
+    images = np.random.default_rng(0).random((3, 32, 64)).astype(np.float32)
+    weights = np.random.default_rng(1).normal(size=512)
+    cams = gradcam.raw_cams(images, backbone, weights)
+    assert cams.shape == (3, 32, 64)
+    assert cams.min() >= 0.0
+
+
+def test_raw_cams_are_not_normalised():
+    backbone = nets.resnet_backbone(False)
+    images = np.random.default_rng(0).random((2, 32, 64)).astype(np.float32)
+    weights = np.random.default_rng(1).normal(size=512)
+    small = gradcam.raw_cams(images, backbone, weights)
+    large = gradcam.raw_cams(images, backbone, weights * 10.0)
+    assert np.allclose(large, small * 10.0, rtol=1e-3, atol=1e-5)
+
+
+def test_raw_cams_without_images_returns_empty_stack():
+    backbone = nets.resnet_backbone(False)
+    cams = gradcam.raw_cams(np.zeros((0, 32, 64), dtype=np.float32), backbone, np.ones(512))
+    assert cams.shape == (0, 32, 64)
+
+
+def test_normalise_divides_each_map_by_its_own_max():
+    cams = np.zeros((3, 4, 4))
+    cams[0, 1, 1] = 2.0
+    cams[0, 2, 2] = 1.0
+    cams[1, 0, 0] = 10.0
+    out = gradcam.normalise(cams)
+    assert out[0].max() == pytest.approx(1.0)
+    assert out[0, 2, 2] == pytest.approx(0.5)
+    assert out[1].max() == pytest.approx(1.0)
+
+
+def test_normalise_keeps_zero_maps_at_zero():
+    cams = np.zeros((2, 4, 4))
+    cams[1, 0, 0] = 3.0
+    out = gradcam.normalise(cams)
+    assert np.all(out[0] == 0.0)
+    assert np.all(np.isfinite(out))
+
+
+def test_normalise_empty_stack_is_empty():
+    assert gradcam.normalise(np.zeros((0, 4, 4))).shape == (0, 4, 4)
+
+
+def test_split_gradcam_stacks_panels_into_normalised_maps():
+    backbone = nets.resnet_backbone(False)
+    images = split_images()
+    cams = gradcam.split_gradcam(images, backbone, head_model())
+    assert cams.shape == (3, 64, 64)
+    assert np.all(np.isfinite(cams))
+    assert cams.min() >= 0.0
+    assert cams.max() <= 1.0
+    for cam in cams:
+        assert cam.max() == pytest.approx(1.0) or cam.max() == 0.0
+
+
+def test_split_gradcam_top_half_is_the_first_weight_half_over_the_joint_peak():
+    backbone = nets.resnet_backbone(False)
+    images = split_images()
+    model = head_model()
+    weights = gradcam.head_weights(model)
+    top = gradcam.raw_cams(images[:, 0], backbone, weights[:512])
+    bottom = gradcam.raw_cams(images[:, 1], backbone, weights[512:])
+    peak = np.maximum(top.reshape(3, -1).max(axis=1), bottom.reshape(3, -1).max(axis=1))
+    cams = gradcam.split_gradcam(images, backbone, model)
+    scale = np.maximum(peak, 1e-12)[:, None, None]
+    assert np.allclose(cams[:, :32], top / scale, atol=1e-5)
+    assert np.allclose(cams[:, 32:], bottom / scale, atol=1e-5)

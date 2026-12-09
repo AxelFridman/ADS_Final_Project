@@ -43,17 +43,22 @@ from spindlebench.vision.experiment import (
     recording_windows,
     score_predictions,
 )
-from spindlebench.vision.gradcam import evidence_regions, gradcam
+from spindlebench.vision.gradcam import evidence_regions, gradcam, split_gradcam
 from spindlebench.vision.render import SIZE, Display, render_many
 from spindlebench.vision.windows import WINDOW
 
 SEEDS = (0, 1, 2)
 HIGH_RESOLUTION = 448
 CROP = 3.0
+TIGHT = Display(broad_span=60.0, sigma_span=20.0)
 VARIANTS = {
     "channels": (Display(layout="channels"), WINDOW),
     "crop": (Display(), CROP),
     "channels_crop": (Display(layout="channels"), CROP),
+    "tight": (TIGHT, WINDOW),
+    "split": (replace(TIGHT, layout="split"), WINDOW),
+    "channels_tight": (replace(TIGHT, layout="channels"), WINDOW),
+    "split_unshaded": (replace(TIGHT, layout="split", shade=False), WINDOW),
 }
 VOTES = [*(vote_column(name) for name in PRIMARY), "n_votes"]
 
@@ -91,9 +96,18 @@ def load_inputs() -> VisionInputs:
 def embedding(
     windows: np.ndarray, pretrained: bool, seed: int = 0, display: Display | None = None
 ) -> pd.DataFrame:
-    """ResNet-18 features of the rendered windows, as columns emb_0 … emb_511."""
-    images = render_many(windows, display or Display())
-    values = nets.embed(images, nets.resnet_backbone(pretrained, seed))
+    """ResNet-18 features of the rendered windows, as columns emb_0 … emb_511.
+
+    In the split layout each trace's panel is embedded on its own and the two feature vectors are
+    concatenated (broad first), giving emb_0 … emb_1023.
+    """
+    display = display or Display()
+    images = render_many(windows, display)
+    backbone = nets.resnet_backbone(pretrained, seed)
+    if display.layout == "split":
+        values = np.hstack([nets.embed(images[:, k], backbone) for k in range(2)])
+    else:
+        values = nets.embed(images, backbone)
     return pd.DataFrame(values, columns=[f"emb_{i}" for i in range(values.shape[1])])
 
 
@@ -351,11 +365,17 @@ def run_gradcam(variant: str | None = None) -> pd.DataFrame:
     backbone = nets.resnet_backbone(True)
     windows, display = variant_view(inputs, variant)
     images = render_many(windows, display)
+    stacked = images
+    if display.layout == "split":
+        stacked = render_many(windows, replace(display, layout="stacked"))
     frames = []
     for held_out, model in load_fold_models(name).items():
         rows = np.flatnonzero((predictions["recording"] == held_out).to_numpy())
-        cams = gradcam(images[rows], backbone, model)
-        regions = evidence_regions(cams, windows[rows], images[rows])
+        if display.layout == "split":
+            cams = split_gradcam(images[rows], backbone, model)
+        else:
+            cams = gradcam(images[rows], backbone, model)
+        regions = evidence_regions(cams, windows[rows], stacked[rows])
         frames.append(regions.set_index(pd.Index(rows)))
     table = pd.concat(frames).sort_index()
     table = predictions[["recording", "start", "end", "label", "probability", "keep"]].join(table)

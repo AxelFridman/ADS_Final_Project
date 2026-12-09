@@ -31,19 +31,39 @@ def head_weights(model) -> np.ndarray:
 
 
 @torch.no_grad()
-def gradcam(images: np.ndarray, backbone: nn.Module, model, batch_size: int = 32) -> np.ndarray:
-    """Maps in [0, 1] at image resolution, one per image; zero where no evidence for a spindle."""
+def raw_cams(
+    images: np.ndarray, backbone: nn.Module, weights: np.ndarray, batch_size: int = 32
+) -> np.ndarray:
+    """Unnormalised ReLU(Σ w_k · A_k) maps at the images' resolution."""
     maps = feature_maps(backbone)
-    weights = torch.from_numpy(head_weights(model).astype(np.float32))
-    size = images.shape[-1]
+    w = torch.from_numpy(np.asarray(weights, dtype=np.float32))
+    shape = tuple(images.shape[-2:])
     out = []
     for i in range(0, len(images), batch_size):
         activation = maps(nets.imagenet_batch(images[i : i + batch_size]))
-        cam = functional.relu(torch.einsum("nkhw,k->nhw", activation, weights))[:, None]
-        cam = functional.interpolate(cam, size=(size, size), mode="bilinear", align_corners=False)
-        peak = cam.amax(dim=(2, 3), keepdim=True).clamp_min(1e-12)
-        out.append((cam / peak)[:, 0].numpy())
-    return np.concatenate(out) if out else np.zeros((0, size, size), dtype=np.float32)
+        cam = functional.relu(torch.einsum("nkhw,k->nhw", activation, w))[:, None]
+        cam = functional.interpolate(cam, size=shape, mode="bilinear", align_corners=False)
+        out.append(cam[:, 0].numpy())
+    return np.concatenate(out) if out else np.zeros((0, *shape), dtype=np.float32)
+
+
+def normalise(cams: np.ndarray) -> np.ndarray:
+    peak = cams.reshape(len(cams), -1).max(axis=1) if len(cams) else np.zeros(0)
+    return cams / np.maximum(peak, 1e-12)[:, None, None]
+
+
+def gradcam(images: np.ndarray, backbone: nn.Module, model, batch_size: int = 32) -> np.ndarray:
+    """Maps in [0, 1] at image resolution, one per image; zero where no evidence for a spindle."""
+    return normalise(raw_cams(images, backbone, head_weights(model), batch_size))
+
+
+def split_gradcam(images: np.ndarray, backbone: nn.Module, model) -> np.ndarray:
+    """Maps for split images (n, 2, h, w): each panel's map from its half of the head's weights,
+    stacked broad over sigma and scaled by their joint peak, so they compare with stacked maps."""
+    weights = head_weights(model)
+    half = len(weights) // 2
+    parts = [raw_cams(images[:, k], backbone, weights[k * half : (k + 1) * half]) for k in range(2)]
+    return normalise(np.concatenate(parts, axis=1))
 
 
 def near_ink(image: np.ndarray, radius: int) -> np.ndarray:
