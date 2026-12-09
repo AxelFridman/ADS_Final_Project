@@ -68,6 +68,7 @@ re-running them.
 | Notebook | What it shows |
 |---|---|
 | `00_data_tour` | DREAMS staging, agreement between the two experts and spindle shapes; Sleep-EDF subjects, hypnograms, N2 spectra and sleep architecture on placebo vs temazepam nights |
+| `02_dreams_benchmark` | Every detector variant against the DREAMS experts: leaderboard, density tracking, what each detector misses, timing, threshold sweeps with leave-one-out tuning, the choice of gold standard and pairwise agreement |
 
 ## Contributing
 
