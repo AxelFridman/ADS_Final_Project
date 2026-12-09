@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 import numpy as np
 import pandas as pd
 
-from spindlebench.events import make_events
+from spindlebench.events import make_events, overlaps_any
 
 
 def vote_column(name: str) -> str:
@@ -17,18 +17,6 @@ def vote_column(name: str) -> str:
 def _empty(names: Iterable[str]) -> pd.DataFrame:
     votes = {vote_column(name): np.zeros(0, dtype=int) for name in names}
     return make_events([], [], union_start=[], union_end=[], n_votes=np.zeros(0, int), **votes)
-
-
-def overlaps_any(events: pd.DataFrame, others: pd.DataFrame) -> np.ndarray:
-    """True for every event that shares any time with at least one of `others`."""
-    if len(events) == 0 or len(others) == 0:
-        return np.zeros(len(events), dtype=bool)
-    order = np.argsort(others["start"].to_numpy(), kind="stable")
-    starts = others["start"].to_numpy()[order]
-    reach = np.maximum.accumulate(others["end"].to_numpy()[order])
-    before_end = np.searchsorted(starts, events["end"].to_numpy(), side="left")
-    latest = reach[np.maximum(before_end - 1, 0)]
-    return (before_end > 0) & (latest > events["start"].to_numpy())
 
 
 def overlap_votes(events: pd.DataFrame, detections: Mapping[str, pd.DataFrame]) -> pd.DataFrame:

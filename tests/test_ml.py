@@ -79,20 +79,6 @@ def test_build_candidates_without_detections_has_every_column():
     assert {"vote_a", "vote_b", "n_votes", "union_start", "union_end"} <= set(candidates.columns)
 
 
-def test_overlaps_any_agrees_with_brute_force():
-    rng = np.random.default_rng(3)
-    starts = rng.uniform(0, 100, 60)
-    some = make_events(starts, starts + rng.uniform(0.1, 3.0, 60))
-    starts = rng.uniform(0, 100, 40)
-    others = make_events(starts, starts + rng.uniform(0.1, 5.0, 40))
-    brute = [
-        bool(np.any((others["start"] < row.end) & (others["end"] > row.start)))
-        for row in some.itertuples()
-    ]
-    assert overlaps_any(some, others).tolist() == brute
-    assert overlaps_any(some, empty_events()).sum() == 0
-
-
 def test_detector_candidates_keep_the_base_events_with_votes():
     detections = {"a": events((1.0, 2.0), (5.0, 6.0)), "b": events((1.5, 1.7)), "c": empty_events()}
     candidates = detector_candidates(detections, "a")
