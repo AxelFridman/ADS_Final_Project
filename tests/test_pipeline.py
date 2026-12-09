@@ -4,7 +4,7 @@ import pytest
 
 from spindlebench import cli, paths
 from spindlebench.detectors import DETECTORS, PRIMARY
-from spindlebench.events import make_events
+from spindlebench.events import empty_events, make_events
 from spindlebench.ml import FilteredDetector, build_dataset, feature_columns, truth_target
 from spindlebench.pipeline import (
     BASE,
@@ -101,12 +101,26 @@ def test_derived_variants_follow_their_definitions(simulated_night):
     assert len(derived["consensus"]) <= max(len(detections[name]) for name in PRIMARY)
 
 
-def test_derive_adds_the_filter_when_a_model_is_given(simulated_night):
-    recording, detections = simulated_night
+@pytest.fixture(scope="module")
+def trained_filter():
     others = [simulate(SimulationConfig(duration=300.0), seed=s) for s in (22, 23)]
     tables = {r.id: run_plan(r, detection_plan(base=PRIMARY, factors=())) for r in others}
     frame, missed = build_dataset(others, tables, {r.id: truth_target(r) for r in others})
-    model = FilteredDetector.train(frame, feature_columns(PRIMARY), "logistic", missed)
+    return FilteredDetector.train(frame, feature_columns(PRIMARY), "logistic", missed)
+
+
+def test_derive_survives_a_night_in_which_a7_finds_nothing(simulated_night, trained_filter):
+    recording, detections = simulated_night
+    silent = {**detections, "a7": empty_events()}
+    derived = derive(silent, recording, trained_filter)
+    assert set(derived) == {"a7_context", "consensus", "rms_a7", "filtered"}
+    assert derived["a7_context"].empty
+    assert derived["rms_a7"].empty
+
+
+def test_derive_adds_the_filter_when_a_model_is_given(simulated_night, trained_filter):
+    recording, detections = simulated_night
+    model = trained_filter
     derived = derive(detections, recording, model)
     assert "filtered" in derived
     assert (derived["filtered"]["probability"] >= model.threshold).all()
