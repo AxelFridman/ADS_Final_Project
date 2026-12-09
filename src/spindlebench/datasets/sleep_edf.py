@@ -16,13 +16,15 @@ import pandas as pd
 
 from spindlebench import paths
 from spindlebench.recording import Recording
-from spindlebench.staging import UNKNOWN, Hypnogram
+from spindlebench.staging import N1, N2, N3, REM, UNKNOWN, Hypnogram
 
 CHANNELS = ("EEG Fpz-Cz", "EEG Pz-Oz")
 CONDITIONS = ("placebo", "temazepam")
 EPOCH_LENGTH = 30.0
 RECORD_PATTERN = re.compile(r"^ST7(\d{2})(\d)")
 CASSETTE_PATTERN = re.compile(r"^SC4(\d{2})(\d)")
+ASLEEP = (N1, N2, N3, REM)
+WAKE_MARGIN = 1800.0
 ANNOTATION_TO_RK = {
     "Sleep stage W": "W",
     "Sleep stage 1": "1",
@@ -120,6 +122,16 @@ def parse_cassette_name(name: str) -> tuple[int, int]:
     return int(match.group(1)), int(match.group(2))
 
 
+def study_of(record: str) -> str:
+    """'cassette' for SC4... records, 'telemetry' for ST7... records."""
+    name = Path(str(record)).name
+    if CASSETTE_PATTERN.match(name):
+        return "cassette"
+    if RECORD_PATTERN.match(name):
+        return "telemetry"
+    raise ValueError(f"not a Sleep-EDF record name: {record}")
+
+
 def list_records(root: Path | None = None) -> pd.DataFrame:
     """One row per night with condition, lights-off time and the PSG/hypnogram paths."""
     folder = telemetry_dir(root)
@@ -205,6 +217,14 @@ def read_hypnogram(path: Path) -> Hypnogram:
     )
 
 
+def last_sleep_end(hypnogram: Hypnogram) -> float:
+    """Seconds from the recording start to the end of the last epoch scored as sleep."""
+    asleep = np.flatnonzero(np.isin(hypnogram.stages, ASLEEP))
+    if asleep.size == 0:
+        return hypnogram.onset
+    return hypnogram.onset + (asleep[-1] + 1) * hypnogram.epoch_length
+
+
 def seconds_until(start: dt.datetime, clock: dt.time) -> float:
     """Seconds from `start` to the next occurrence of wall-clock time `clock` (within 24 h)."""
     target = dt.datetime.combine(start.date(), clock, tzinfo=start.tzinfo)
@@ -222,13 +242,18 @@ def load_night(
     root: Path | None = None,
     crop_to_lights_off: bool = True,
 ) -> Recording:
-    """Load one telemetry night as a single-channel recording in microvolts."""
+    """Load one night as a single-channel recording in microvolts.
+
+    Telemetry nights end with their hypnogram. Cassette recordings run for about a day, so
+    they also stop 30 min after the last epoch scored as sleep.
+    """
     import mne
 
     if channel not in CHANNELS:
         raise ValueError(f"channel must be one of {CHANNELS}")
+    study = study_of(record if isinstance(record, str) else record["record"])
     if isinstance(record, str):
-        table = list_records(root)
+        table = list_cassette_records(root) if study == "cassette" else list_records(root)
         matches = table[table["record"] == record]
         if matches.empty:
             raise KeyError(f"unknown record {record}")
@@ -240,6 +265,8 @@ def load_night(
     start = raw.info["meas_date"]
     tmin = seconds_until(start, record["lights_off"]) if crop_to_lights_off else 0.0
     tmax = min(signal.size / sf, hypnogram.onset + hypnogram.duration)
+    if study == "cassette":
+        tmax = min(tmax, last_sleep_end(hypnogram) + WAKE_MARGIN)
     recording = Recording(
         id=f"{record['record']}-{channel.split()[-1]}",
         signal=signal,
@@ -247,7 +274,7 @@ def load_night(
         channel=channel,
         hypnogram=hypnogram,
         meta={
-            "database": "Sleep-EDF telemetry",
+            "database": f"Sleep-EDF {study}",
             "record": record["record"],
             "subject": int(record["subject"]),
             "night": int(record["night"]),
