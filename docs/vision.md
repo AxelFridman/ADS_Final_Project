@@ -316,3 +316,6 @@ Logged while working without review; each entry gives the decision and its reaso
     - Thresholds move to 0.13–0.33 and F1 barely changes (model A 0.757 → 0.752; filter without
       votes 0.789 → 0.795). The conclusions do not depend on this choice.
     - The `_cv` twins are reported as a sensitivity analysis, not as the primary models.
+16. **README:** one paragraph on how to run the comparison and a row for notebook 05, as Axel's PRs
+    do for theirs. README is documentation, not a module, so this is within the "import only"
+    rule.
