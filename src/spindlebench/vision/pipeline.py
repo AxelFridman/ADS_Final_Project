@@ -44,9 +44,10 @@ from spindlebench.vision.experiment import (
     score_predictions,
 )
 from spindlebench.vision.gradcam import evidence_regions, gradcam
-from spindlebench.vision.render import Display, render_many
+from spindlebench.vision.render import SIZE, Display, render_many
 
 SEEDS = (0, 1, 2)
+HIGH_RESOLUTION = 448
 VOTES = [*(vote_column(name) for name in PRIMARY), "n_votes"]
 
 
@@ -89,14 +90,34 @@ def embedding(
     return pd.DataFrame(values, columns=[f"emb_{i}" for i in range(values.shape[1])])
 
 
-def cached_embedding(inputs: VisionInputs, pretrained: bool, seed: int = 0) -> pd.DataFrame:
+def cached_embedding(
+    inputs: VisionInputs, pretrained: bool, seed: int = 0, size: int = SIZE
+) -> pd.DataFrame:
     name = "pretrained" if pretrained else f"random_s{seed}"
+    name += "" if size == SIZE else f"_{size}px"
     path = vision_dir("embeddings", f"{name}.pkl")
     if path.exists():
         return read_object(path)
-    frame = embedding(inputs.windows, pretrained, seed)
+    frame = embedding(inputs.windows, pretrained, seed, Display(size=size))
     write_object(frame, path)
     return frame
+
+
+def high_resolution_models(
+    inputs: VisionInputs, seeds: Sequence[int] = SEEDS, size: int = HIGH_RESOLUTION
+) -> dict:
+    """The image models again, rendered at `size` px so each spindle cycle spans more pixels."""
+    pretrained = cached_embedding(inputs, True, size=size)
+    models = {
+        f"image_pretrained_{size}": (pretrained, make_model("logistic")),
+        f"image_pretrained_{size}_cv": (pretrained, tuned_logistic()),
+    }
+    for seed in seeds:
+        models[f"image_random_{size}_s{seed}"] = (
+            cached_embedding(inputs, False, seed, size),
+            make_model("logistic"),
+        )
+    return models
 
 
 def logistic_models(inputs: VisionInputs, seeds: Sequence[int] = SEEDS) -> dict:
@@ -172,7 +193,11 @@ def run_comparison(
 ) -> dict[str, pd.DataFrame]:
     """Predictions, per-excerpt scores and leaderboards against the union and expert 1."""
     inputs = load_inputs()
-    plan = {**logistic_models(inputs, seeds), **network_models(inputs, kinds, seeds)}
+    plan = {
+        **logistic_models(inputs, seeds),
+        **high_resolution_models(inputs, seeds),
+        **network_models(inputs, kinds, seeds),
+    }
     if names is not None:
         plan = {name: plan[name] for name in names}
     for name, (x, estimator) in plan.items():
@@ -230,6 +255,13 @@ def default_pairs(names: Sequence[str]) -> list[tuple[str, str]]:
         pairs += [("image_pretrained_cv", m) for m in names if m.startswith("signal_cnn")]
     if "image_pretrained_votes" in names:
         pairs.append(("image_pretrained_votes", "image_pretrained"))
+    high = f"image_pretrained_{HIGH_RESOLUTION}"
+    if high in names:
+        pairs.append((high, "image_pretrained"))
+        random_high = f"image_random_{HIGH_RESOLUTION}_s"
+        pairs += [(high, m) for m in names if m.startswith((random_high, "signal_cnn"))]
+    if f"{high}_cv" in names:
+        pairs += [(f"{high}_cv", "filter_no_votes_cv"), (f"{high}_cv", "image_pretrained_cv")]
     return pairs
 
 
