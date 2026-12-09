@@ -1,4 +1,4 @@
-"""Statistics of the temazepam re-analysis: paired tests, count models, nights and multiverse."""
+"""Statistics of the Sleep-EDF analyses: paired tests, count models, nights, multiverse, reliability."""
 
 from spindlebench.analysis.cohort import PILOT_SIZE, complete_subjects, pilot_subjects, subject_sets
 from spindlebench.analysis.multiverse import (
@@ -29,6 +29,13 @@ from spindlebench.analysis.paired import (
     subject_changes,
 )
 from spindlebench.analysis.regression import rate_ratio
+from spindlebench.analysis.reliability import (
+    age_trend,
+    intraclass_correlation,
+    night_pairs,
+    reliability_summary,
+    reliability_table,
+)
 
 __all__ = [
     "DRUG",
@@ -36,6 +43,7 @@ __all__ = [
     "PLACEBO",
     "SPECTRAL_BANDS",
     "STAGE_SETS",
+    "age_trend",
     "bootstrap_interval",
     "compare",
     "complete_subjects",
@@ -43,12 +51,16 @@ __all__ = [
     "effect_variance",
     "event_stages",
     "hodges_lehmann",
+    "intraclass_correlation",
     "multiverse_summary",
+    "night_pairs",
     "night_summary",
     "paired_summary",
     "paired_table",
     "pilot_subjects",
     "rate_ratio",
+    "reliability_summary",
+    "reliability_table",
     "run_multiverse",
     "sign_flip_pvalue",
     "signed_rank_null",
