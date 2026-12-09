@@ -15,4 +15,32 @@ detectors in four complementary ways:
 The literature basis, the options we considered and the decisions we took are in
 [docs/design.md](docs/design.md).
 
+## Installation
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -e ".[dev,notebooks]"     # Windows: .venv\Scripts\pip
+```
+
+## Data
+
+Neither database is redistributed here. Fetch both (about 1.2 GB) with
+
+```bash
+spindlebench download            # or: spindlebench download dreams | sleep-edf
+```
+
+Files land in `data/raw/` (override with `SPINDLEBENCH_DATA_DIR`). Downloads resume after
+interruptions, the Sleep-EDF files are checked against PhysioNet's SHA-256 sums, and the
+DREAMS archive is unpacked with `bsdtar`/`tar`, 7-Zip, `unar` or `unrar`, whichever exists.
+
+| Database | Content used | Source and licence |
+|---|---|---|
+| DREAMS Spindles (Devuyst et al., 2011) | 8 × 30 min excerpts, central channel, spindles scored by 2 experts | Zenodo record 2650142, CC BY-NC-ND 3.0 |
+| Sleep-EDF Expanded, telemetry study (Kemp et al., 2000) | 22 subjects × 2 nights (placebo, temazepam), Fpz-Cz and Pz-Oz, R&K hypnograms | PhysioNet `sleep-edfx` 1.0.0, ODC-By 1.0 |
+
+Two quirks of DREAMS matter for every number we report: expert 1 only scored the first
+~1000 s of each excerpt, and expert 2 marked every spindle with a fixed 1 s duration. Both are
+handled explicitly (see the design document).
+
 Work in progress.
