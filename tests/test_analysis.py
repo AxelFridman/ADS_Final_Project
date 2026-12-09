@@ -191,6 +191,35 @@ def test_rate_ratio_recovers_a_change_in_rate():
     result = rate_ratio(pd.DataFrame(rows))
     assert result["rr_low"] < 1.5 < result["rr_high"]
     assert result["gee_p"] < 1e-6
+    assert result["gee_structure"] == "exchangeable"
+
+
+def test_rate_ratio_refits_independently_when_the_exchangeable_fit_breaks_down():
+    rng = np.random.default_rng(0)
+    rows = []
+    for subject in range(22):
+        rate = np.exp(rng.uniform(np.log(0.25), np.log(6.0)))
+        rise = 1.0 + 1.6 / rate**0.9
+        nights = (
+            ("placebo", 1.0, rng.uniform(100, 330)),
+            ("temazepam", rise, rng.uniform(120, 320)),
+        )
+        for condition, ratio, minutes in nights:
+            rows.append(
+                {
+                    "subject": subject,
+                    "condition": condition,
+                    "minutes": round(minutes, 1),
+                    "count": int(rng.poisson(rate * ratio * minutes)),
+                }
+            )
+    frame = pd.DataFrame(rows)
+    pooled = frame.groupby("condition")[["count", "minutes"]].sum()
+    rates = pooled["count"] / pooled["minutes"]
+    result = rate_ratio(frame)
+    assert result["gee_structure"] == "independence"
+    assert result["rate_ratio"] == pytest.approx(rates["temazepam"] / rates["placebo"], rel=1e-6)
+    assert result["rr_low"] < result["rate_ratio"] < result["rr_high"]
 
 
 def test_longer_n2_raises_counts_but_not_the_rate_ratio():
