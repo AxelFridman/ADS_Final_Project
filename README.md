@@ -78,6 +78,7 @@ re-running them.
 |---|---|
 | `00_data_tour` | DREAMS staging, agreement between the two experts and spindle shapes; Sleep-EDF subjects, hypnograms, N2 spectra and sleep architecture on placebo vs temazepam nights |
 | `02_dreams_benchmark` | Every detector variant against the DREAMS experts: leaderboard, density tracking, what each detector misses, timing, threshold sweeps with leave-one-out tuning, the choice of gold standard and pairwise agreement |
+| `03_false_positive_filter` | The learned false-positive filter: the candidate pool and its recall ceiling, which vote patterns are real spindles, a grid of models scored leave-one-excerpt-out, precision-recall and the threshold choice, calibration, feature importance, the learning curve, per-excerpt comparison with A7 and voting, examples of each outcome, and how it transfers to Sleep-EDF nights |
 
 ## Contributing
 
