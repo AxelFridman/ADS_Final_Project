@@ -69,6 +69,9 @@ scored on unseen data. Sleep-EDF nights run with their artifact epochs kept and 
 night-level threshold above every spindle. Event tables, per-night summaries, N2 spectra and
 model files stay local, since `results/` is not committed.
 
+With `--workers 6` on a laptop, `run sleep-edf` takes about an hour per artifact arm and
+`run cassette` about an hour.
+
 ## Notebooks
 
 The notebooks in `notebooks/` are committed with their outputs, so they can be read without
@@ -88,5 +91,3 @@ re-running them.
 `main` holds released work and `develop` collects finished features. Branch from `develop`
 (`feat/...`, `fix/...`, `docs/...`), open a pull request back into `develop`, and merge it once
 CI (ruff and pytest) passes. `develop` reaches `main` through a release pull request.
-
-Work in progress.
