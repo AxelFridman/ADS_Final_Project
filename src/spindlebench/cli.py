@@ -34,6 +34,8 @@ def _run(args: argparse.Namespace) -> int:
         pooled = pipeline.run_expert_benchmark(refresh=args.refresh)["pooled"]
         best = pooled.sort_values("f1", ascending=False).head(5)
         print(best[["variant", "precision", "recall", "f1"]].round(3).to_string(index=False))
+        tuning = pipeline.run_threshold_sweeps(workers=args.workers, refresh=args.refresh)["tuning"]
+        print(tuning.groupby("detector", sort=False)[["f1_default", "f1_tuned"]].mean().round(3))
     if "sleep-edf" in targets:
         channels = tuple(args.channel) if args.channel else pipeline.temazepam.CHANNELS
         tables = pipeline.run_temazepam(channels, workers=args.workers, refresh=args.refresh)
