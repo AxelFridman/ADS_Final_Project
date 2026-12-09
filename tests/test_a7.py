@@ -18,7 +18,7 @@ from spindlebench.detectors.a7 import (
 def literal_baseline_zscore(values, valid, n_baseline, percentiles=(10.0, 90.0)):
     available = np.flatnonzero(valid)
     n = min(n_baseline, available.size)
-    low, high = np.percentile(values[available], percentiles, method="hazen")
+    low, high = np.nanpercentile(values[available], percentiles, method="hazen")
     half_up, half_down = math.ceil((n - 1) / 2), (n - 1) // 2
     out = np.empty(values.size)
     for window in range(values.size):
@@ -92,6 +92,22 @@ def test_baseline_zscore_without_valid_windows_is_nan():
     assert np.isnan(baseline_zscore(np.ones(5), np.zeros(5, dtype=bool), 3)).all()
 
 
+def test_baseline_zscore_skips_undefined_windows_as_matlab_prctile_does():
+    rng = np.random.default_rng(3)
+    values = rng.normal(size=400)
+    undefined = [40, 41, 42, 250]
+    values[undefined] = np.nan
+    valid = np.ones(400, dtype=bool)
+    result = baseline_zscore(values, valid, 37)
+    np.testing.assert_allclose(result, literal_baseline_zscore(values, valid, 37), rtol=1e-9)
+    assert np.isnan(result[undefined]).all()
+    assert np.isfinite(np.delete(result, undefined)).all()
+
+
+def test_baseline_zscore_of_only_undefined_windows_is_nan():
+    assert np.isnan(baseline_zscore(np.full(5, np.nan), np.ones(5, dtype=bool), 3)).all()
+
+
 def test_windows_to_samples_matches_literal_average():
     rng = np.random.default_rng(4)
     values = rng.normal(size=25)
@@ -129,6 +145,18 @@ def test_detection_is_rate_independent(spindle_signal):
     upsampled = A7Detector().detect(resample(signal, sf, 200.0), 200.0)
     assert len(upsampled) == len(native)
     np.testing.assert_allclose(upsampled["start"], native["start"], atol=0.02)
+
+
+def test_a_flat_stretch_leaves_the_other_spindles_detected(spindle_signal):
+    signal, sf, _ = spindle_signal
+    dropout = signal.copy()
+    start = round(83.0 * sf)
+    dropout[start : start + round(0.5 * sf)] = 0.0
+    clean = A7Detector().detect(signal, sf)
+    detected = A7Detector().detect(dropout, sf)
+    assert len(clean) > 0
+    assert len(detected) == len(clean)
+    np.testing.assert_allclose(detected["start"], clean["start"], atol=0.05)
 
 
 def test_too_short_signals_yield_no_events():

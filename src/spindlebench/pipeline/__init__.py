@@ -1,11 +1,18 @@
-"""Cached end-to-end runs: DREAMS benchmark, Sleep-EDF temazepam nights and simulations."""
+"""Cached end-to-end runs: DREAMS benchmark, Sleep-EDF telemetry and cassette nights, simulations."""
 
+from spindlebench.pipeline.cassette import (
+    cassette_reliability,
+    collect_cassette,
+    load_cassette,
+    run_cassette,
+)
 from spindlebench.pipeline.expert import (
     FILTER_MODEL,
     filter_features,
     load_expert_results,
     model_path,
     run_expert_benchmark,
+    run_threshold_sweeps,
 )
 from spindlebench.pipeline.simulated import (
     AMPLITUDES,
@@ -45,10 +52,13 @@ __all__ = [
     "FILTER_MODEL",
     "TRIAL_DESIGNS",
     "all_variants",
+    "cassette_reliability",
+    "collect_cassette",
     "collect_temazepam",
     "derive",
     "detection_plan",
     "filter_features",
+    "load_cassette",
     "load_expert_results",
     "load_simulation_results",
     "load_temazepam",
@@ -56,9 +66,11 @@ __all__ = [
     "process_night",
     "read_table",
     "results_path",
+    "run_cassette",
     "run_expert_benchmark",
     "run_simulation_benchmark",
     "run_temazepam",
+    "run_threshold_sweeps",
     "run_virtual_trials",
     "scaled_name",
     "slug",

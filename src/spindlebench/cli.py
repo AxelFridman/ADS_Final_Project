@@ -20,6 +20,9 @@ def _download(args: argparse.Namespace) -> int:
     if args.dataset in ("sleep-edf", "all"):
         folder = download.download_sleep_edf(root / "sleep-edfx", workers=args.workers)
         print(f"Sleep-EDF telemetry ready in {folder}")
+    if args.dataset in ("sleep-cassette", "all"):
+        folder = download.download_sleep_cassette(root / "sleep-edfx", workers=args.workers)
+        print(f"Sleep-EDF cassette ready in {folder}")
     if args.dataset in ("a7-example", "all"):
         folder = download.download_a7_example(root / "a7-example", workers=args.workers)
         print(f"A7 reference example ready in {folder}")
@@ -29,17 +32,34 @@ def _download(args: argparse.Namespace) -> int:
 def _run(args: argparse.Namespace) -> int:
     from spindlebench import pipeline
 
-    targets = ("dreams", "sleep-edf", "simulation") if args.target == "all" else (args.target,)
+    everything = ("dreams", "sleep-edf", "cassette", "simulation")
+    targets = everything if args.target == "all" else (args.target,)
     if "dreams" in targets:
         pooled = pipeline.run_expert_benchmark(refresh=args.refresh)["pooled"]
         best = pooled.sort_values("f1", ascending=False).head(5)
         print(best[["variant", "precision", "recall", "f1"]].round(3).to_string(index=False))
+        tuning = pipeline.run_threshold_sweeps(workers=args.workers, refresh=args.refresh)["tuning"]
+        print(tuning.groupby("detector", sort=False)[["f1_default", "f1_tuned"]].mean().round(3))
     if "sleep-edf" in targets:
         channels = tuple(args.channel) if args.channel else pipeline.temazepam.CHANNELS
-        tables = pipeline.run_temazepam(channels, workers=args.workers, refresh=args.refresh)
+        artifacts = tuple(args.artifacts) if args.artifacts else pipeline.temazepam.ARTIFACT_MODES
+        tables = pipeline.run_temazepam(
+            channels, workers=args.workers, refresh=args.refresh, artifacts=artifacts
+        )
         pipeline.temazepam_multiverse(tables["nights"])
         print(
             f"{tables['nights']['record'].nunique()} nights summarised in {pipeline.results_path('sleep-edf')}"
+        )
+    if "cassette" in targets:
+        channels = tuple(args.channel) if args.channel else pipeline.cassette.CHANNELS
+        artifacts = tuple(args.artifacts) if args.artifacts else pipeline.cassette.ARTIFACTS
+        tables = pipeline.run_cassette(
+            channels, workers=args.workers, refresh=args.refresh, artifacts=artifacts
+        )
+        pipeline.cassette_reliability(tables["nights"])
+        print(
+            f"{tables['nights']['record'].nunique()} cassette nights summarised in "
+            f"{pipeline.results_path('sleep-edf-cassette')}"
         )
     if "simulation" in targets:
         pipeline.run_simulation_benchmark(seeds=tuple(range(args.seeds)), workers=args.workers)
@@ -59,7 +79,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     fetch = commands.add_parser("download", help="fetch and verify the public datasets")
     fetch.add_argument(
-        "dataset", nargs="?", default="all", choices=("dreams", "sleep-edf", "a7-example", "all")
+        "dataset",
+        nargs="?",
+        default="all",
+        choices=("dreams", "sleep-edf", "sleep-cassette", "a7-example", "all"),
     )
     fetch.add_argument(
         "--root",
@@ -72,12 +95,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="run a cached analysis and write tables to results/")
     run.add_argument(
-        "target", nargs="?", default="all", choices=("dreams", "sleep-edf", "simulation", "all")
+        "target",
+        nargs="?",
+        default="all",
+        choices=("dreams", "sleep-edf", "cassette", "simulation", "all"),
     )
     run.add_argument("--workers", type=int, default=4, help="parallel processes")
     run.add_argument("--refresh", action="store_true", help="ignore cached detections")
     run.add_argument(
         "--channel", action="append", choices=("EEG Fpz-Cz", "EEG Pz-Oz"), help="Sleep-EDF channel"
+    )
+    run.add_argument(
+        "--artifacts",
+        action="append",
+        choices=("kept", "rejected"),
+        help="artifact epochs (default: both arms for sleep-edf, rejected for cassette)",
     )
     run.add_argument("--seeds", type=int, default=3, help="simulated recordings per grid cell")
     run.add_argument("--trials", type=int, default=20, help="virtual trials per design")

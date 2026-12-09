@@ -45,7 +45,7 @@ CONFOUNDERS = {
 CONFOUNDER_NAMES = ("alpha", "muscle", "k_complex")
 TRIAL_DURATION = 300.0
 TRIAL_DESIGNS = {
-    "null": TrialDesign(duration=TRIAL_DURATION),
+    "no effect": TrialDesign(duration=TRIAL_DURATION),
     "density +25%": TrialDesign(duration=TRIAL_DURATION, density_effect=0.25),
     "amplitude +25%": TrialDesign(duration=TRIAL_DURATION, amplitude_effect=0.25),
     "beta background": TrialDesign(duration=TRIAL_DURATION, beta_rms=3.0),

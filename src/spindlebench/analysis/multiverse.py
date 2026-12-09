@@ -54,7 +54,13 @@ def _paired_rate(group: pd.DataFrame) -> dict[str, float]:
     complete = group.groupby("subject")["condition"].transform("nunique") == 2
     group = group.loc[complete]
     if group["subject"].nunique() < 2 or group["count"].sum() == 0:
-        return {"rate_ratio": np.nan, "rr_low": np.nan, "rr_high": np.nan, "gee_p": np.nan}
+        return {
+            "rate_ratio": np.nan,
+            "rr_low": np.nan,
+            "rr_high": np.nan,
+            "gee_p": np.nan,
+            "gee_structure": None,
+        }
     return rate_ratio(group)
 
 

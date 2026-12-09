@@ -6,10 +6,21 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
+from joblib import Parallel, delayed
 
 from spindlebench.datasets import dreams
-from spindlebench.detectors import PRIMARY, Detector
-from spindlebench.evaluation import gold_standards, pool, score_detector, score_many
+from spindlebench.detectors import DETECTORS, PRIMARY, Detector
+from spindlebench.evaluation import (
+    DEFAULT_FACTORS,
+    EvaluationTarget,
+    gold_standards,
+    leave_one_out,
+    pool,
+    pooled_curve,
+    score_detector,
+    score_many,
+    sweep_counts,
+)
 from spindlebench.events import validate_events
 from spindlebench.ml import (
     FilteredDetector,
@@ -109,6 +120,58 @@ def run_expert_benchmark(
     for name, frame in outputs.items():
         write_table(frame, folder / f"{name}.csv")
     write_object(FilteredDetector.train(candidates, features, model, missed), model_path())
+    return outputs
+
+
+def sweep_path(name: str, recording_id: str) -> Path:
+    return dreams_dir() / "sweeps" / slug(name) / f"{recording_id}.csv.gz"
+
+
+def sweep_recording(
+    name: str, recording: Recording, target: EvaluationTarget, factors: Sequence[float]
+) -> Path:
+    """Counts of one detector on one excerpt at every threshold factor, written to its cache."""
+    counts = sweep_counts(DETECTORS[name], [recording], {recording.id: target}, factors)
+    return write_table(counts, sweep_path(name, recording.id))
+
+
+def run_threshold_sweeps(
+    names: Sequence[str] = PRIMARY,
+    factors: Sequence[float] = DEFAULT_FACTORS,
+    workers: int = 4,
+    refresh: bool = False,
+) -> dict[str, pd.DataFrame]:
+    """Every threshold of each detector scaled by each factor, and honest threshold tuning.
+
+    `sweep_counts` holds TP/FP/FN per detector, excerpt and factor (cached per detector and
+    excerpt), `sweep_curves` the pooled precision, recall and F1, and `tuning` the factor
+    chosen on seven excerpts and scored on the eighth, next to the default and the oracle.
+    """
+    recordings = dreams.load_all()
+    targets = gold_standards(recordings, GOLD)
+    jobs = [(name, r) for name in names for r in recordings if r.id in targets]
+    pending = [(name, r) for name, r in jobs if refresh or not sweep_path(name, r.id).exists()]
+    Parallel(n_jobs=workers)(
+        delayed(sweep_recording)(name, r, targets[r.id], tuple(factors)) for name, r in pending
+    )
+    counts = pd.concat(
+        [read_table(sweep_path(name, r.id)).assign(detector=name) for name, r in jobs],
+        ignore_index=True,
+    )
+    groups = counts.groupby("detector", sort=False)
+    outputs = {
+        "sweep_counts": counts,
+        "sweep_curves": pd.concat(
+            [pooled_curve(group).assign(detector=name) for name, group in groups],
+            ignore_index=True,
+        ),
+        "tuning": pd.concat(
+            [leave_one_out(group).assign(detector=name) for name, group in groups],
+            ignore_index=True,
+        ),
+    }
+    for name, frame in outputs.items():
+        write_table(frame, dreams_dir() / f"{name}.csv")
     return outputs
 
 

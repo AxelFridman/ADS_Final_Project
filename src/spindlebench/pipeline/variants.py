@@ -60,13 +60,21 @@ def derive(
     filter_detector: FilteredDetector | None = None,
     stages=NREM,
 ) -> dict[str, pd.DataFrame]:
-    """Derived variants from the base tables of one recording."""
+    """Derived variants from the base tables of one recording.
+
+    A night in which A7 finds nothing comes back as a bare event table without A7's own
+    columns, so its context subset is empty rather than looked up.
+    """
     a7 = detections["a7"]
     combined = consensus_events(
         [detections[name] for name in PRIMARY], recording.n_samples, recording.sf, 0.5
     )
+    if "in_context" in a7:
+        in_context = a7["in_context"].astype(bool)
+    else:
+        in_context = pd.Series(False, index=a7.index)
     derived = {
-        "a7_context": a7.loc[a7["in_context"].astype(bool)].reset_index(drop=True),
+        "a7_context": a7.loc[in_context].reset_index(drop=True),
         "consensus": restrict_to_mask(combined, recording.stage_mask(stages), recording.sf),
         "rms_a7": confirm(detections["rms"], a7),
     }
