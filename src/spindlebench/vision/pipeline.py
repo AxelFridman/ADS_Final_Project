@@ -1,0 +1,260 @@
+"""DREAMS: every candidate classifier of the vision comparison, cached under results/vision.
+
+Needs `spindlebench run dreams` first, whose candidate table and missed counts it reuses, so
+every model judges exactly the candidates the feature filter judged.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from spindlebench.datasets import dreams
+from spindlebench.detectors import PRIMARY
+from spindlebench.evaluation import gold_standards
+from spindlebench.evaluation.gold import EvaluationTarget
+from spindlebench.ml import feature_columns, make_model, vote_column
+from spindlebench.pipeline.expert import filter_features, load_expert_results
+from spindlebench.pipeline.store import (
+    read_object,
+    read_table,
+    results_path,
+    write_object,
+    write_table,
+)
+from spindlebench.recording import Recording
+from spindlebench.vision import nets
+from spindlebench.vision.compare import compare
+from spindlebench.vision.display import display_sweep, flip_summary
+from spindlebench.vision.experiment import (
+    cross_validate_estimator,
+    expert_targets,
+    flat,
+    human_scores,
+    leaderboard,
+    recording_windows,
+    score_predictions,
+)
+from spindlebench.vision.gradcam import evidence_regions, gradcam
+from spindlebench.vision.render import Display, render_many
+
+SEEDS = (0, 1, 2)
+VOTES = [*(vote_column(name) for name in PRIMARY), "n_votes"]
+
+
+@dataclass
+class VisionInputs:
+    recordings: list[Recording]
+    candidates: pd.DataFrame
+    missed: dict[str, int]
+    windows: np.ndarray
+    union: dict[str, EvaluationTarget]
+    expert1: dict[str, EvaluationTarget]
+
+
+def vision_dir(*parts: str) -> Path:
+    return results_path("vision", *parts)
+
+
+def load_inputs() -> VisionInputs:
+    recordings = dreams.load_all()
+    saved = load_expert_results(["candidates", "missed"])
+    candidates = saved["candidates"].reset_index(drop=True)
+    missed = dict(zip(saved["missed"]["recording"], saved["missed"]["missed"], strict=True))
+    union = gold_standards(recordings, "union")
+    return VisionInputs(
+        recordings=recordings,
+        candidates=candidates,
+        missed=missed,
+        windows=recording_windows(recordings, candidates),
+        union=union,
+        expert1=expert_targets(recordings, union),
+    )
+
+
+def embedding(
+    windows: np.ndarray, pretrained: bool, seed: int = 0, display: Display | None = None
+) -> pd.DataFrame:
+    """ResNet-18 features of the rendered windows, as columns emb_0 … emb_511."""
+    images = render_many(windows, display or Display())
+    values = nets.embed(images, nets.resnet_backbone(pretrained, seed))
+    return pd.DataFrame(values, columns=[f"emb_{i}" for i in range(values.shape[1])])
+
+
+def cached_embedding(inputs: VisionInputs, pretrained: bool, seed: int = 0) -> pd.DataFrame:
+    name = "pretrained" if pretrained else f"random_s{seed}"
+    path = vision_dir("embeddings", f"{name}.pkl")
+    if path.exists():
+        return read_object(path)
+    frame = embedding(inputs.windows, pretrained, seed)
+    write_object(frame, path)
+    return frame
+
+
+def logistic_models(inputs: VisionInputs, seeds: Sequence[int] = SEEDS) -> dict:
+    """Name → (inputs, estimator) for every model with a logistic head."""
+    cand = inputs.candidates
+    pretrained = cached_embedding(inputs, True)
+    models = {
+        "filter": (cand[filter_features()], make_model("logistic")),
+        "filter_no_votes": (cand[feature_columns((), scale_free=True)], make_model("logistic")),
+        "image_pretrained": (pretrained, make_model("logistic")),
+        "image_pretrained_votes": (
+            pretrained.join(cand[VOTES].reset_index(drop=True)),
+            make_model("logistic"),
+        ),
+    }
+    for seed in seeds:
+        models[f"image_random_s{seed}"] = (
+            cached_embedding(inputs, False, seed),
+            make_model("logistic"),
+        )
+    return models
+
+
+def network_models(inputs: VisionInputs, kinds: Sequence[str], seeds: Sequence[int]) -> dict:
+    x = flat(inputs.windows)
+    names = {"signal": "signal_cnn", "image": "image_cnn"}
+    return {
+        f"{names[kind]}_s{seed}": (x, nets.WindowNet(kind, seed=seed))
+        for kind in kinds
+        for seed in seeds
+    }
+
+
+def run_model(inputs: VisionInputs, name: str, x: pd.DataFrame, estimator, refresh: bool = False):
+    """Cross-validated predictions of one model, cached with its per-fold fitted models."""
+    path = vision_dir("predictions", f"{name}.csv")
+    models_path = vision_dir("models", f"{name}.pkl")
+    if path.exists() and models_path.exists() and not refresh:
+        return read_table(path)
+    predictions, models = cross_validate_estimator(inputs.candidates, x, estimator, inputs.missed)
+    write_table(predictions.assign(model=name), path)
+    write_object(models, models_path)
+    return predictions
+
+
+def run_comparison(
+    names: Sequence[str] | None = None,
+    kinds: Sequence[str] = ("signal",),
+    seeds: Sequence[int] = SEEDS,
+    refresh: bool = False,
+) -> dict[str, pd.DataFrame]:
+    """Predictions, per-excerpt scores and leaderboards against the union and expert 1."""
+    inputs = load_inputs()
+    plan = {**logistic_models(inputs, seeds), **network_models(inputs, kinds, seeds)}
+    if names is not None:
+        plan = {name: plan[name] for name in names}
+    for name, (x, estimator) in plan.items():
+        run_model(inputs, name, x, estimator, refresh)
+    return summarise(inputs)
+
+
+def load_predictions() -> dict[str, pd.DataFrame]:
+    folder = vision_dir("predictions")
+    return {
+        path.name.removesuffix(".csv"): read_table(path) for path in sorted(folder.glob("*.csv"))
+    }
+
+
+def summarise(inputs: VisionInputs) -> dict[str, pd.DataFrame]:
+    predictions = load_predictions()
+    rows, boards = [], {}
+    for gold, targets in (("union", inputs.union), ("expert1", inputs.expert1)):
+        scores = {name: score_predictions(p, targets) for name, p in predictions.items()}
+        if gold == "expert1":
+            scores["human_expert2"] = human_scores(inputs.recordings, targets)
+        boards[gold] = leaderboard(scores).assign(gold=gold)
+        rows += [frame.assign(model=name, gold=gold) for name, frame in scores.items()]
+    outputs = {
+        "leaderboard": pd.concat(boards.values(), ignore_index=True),
+        "scores": pd.concat(rows, ignore_index=True),
+    }
+    for name, frame in outputs.items():
+        write_table(frame, vision_dir(f"{name}.csv"))
+    return outputs
+
+
+def load_fold_models(name: str) -> dict[str, object]:
+    return read_object(vision_dir("models", f"{name}.pkl"))
+
+
+def default_pairs(names: Sequence[str]) -> list[tuple[str, str]]:
+    """Every model against both feature filters, then the image-specific contrasts."""
+    names = list(names)
+    pairs = [("filter", "filter_no_votes")]
+    pairs += [
+        (m, base)
+        for m in names
+        if not m.startswith("filter")
+        for base in ("filter_no_votes", "filter")
+    ]
+    pairs += [
+        ("image_pretrained", m)
+        for m in names
+        if m.startswith(("signal_cnn", "image_cnn", "image_random"))
+    ]
+    if "image_pretrained_votes" in names:
+        pairs.append(("image_pretrained_votes", "image_pretrained"))
+    return pairs
+
+
+def run_statistics(n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """Paired bootstrap ΔF1, McNemar and per-excerpt wins against the union gold standard."""
+    inputs = load_inputs()
+    predictions = load_predictions()
+    scores = read_table(vision_dir("scores.csv"))
+    scores = scores.loc[scores["gold"] == "union"]
+    table = compare(predictions, scores, default_pairs(predictions), inputs.missed, n_boot, seed)
+    write_table(table, vision_dir("statistics.csv"))
+    return table
+
+
+def run_display(
+    names: Sequence[str] = ("image_pretrained", *(f"signal_cnn_s{s}" for s in SEEDS)),
+) -> dict[str, pd.DataFrame]:
+    """Decisions of the image model and the 1D networks under every display of §3.6."""
+    inputs = load_inputs()
+    predictions = load_predictions()
+    names = [name for name in names if name in predictions]
+    backbones = {name: nets.resnet_backbone(True) for name in names if name == "image_pretrained"}
+    sweep = display_sweep(
+        inputs.recordings,
+        {name: predictions[name] for name in names},
+        {name: load_fold_models(name) for name in names},
+        backbones,
+    )
+    outputs = {"display_sweep": sweep, "display_summary": flip_summary(sweep, inputs.missed)}
+    for name, frame in outputs.items():
+        write_table(frame, vision_dir(f"{name}.csv"))
+    return outputs
+
+
+def outcome(predictions: pd.DataFrame) -> pd.Series:
+    keep = predictions["keep"].astype(bool)
+    label = predictions["label"].astype(bool)
+    names = np.select([keep & label, keep & ~label, ~keep & label], ["TP", "FP", "FN"], "TN")
+    return pd.Series(names, index=predictions.index)
+
+
+def run_gradcam(name: str = "image_pretrained") -> pd.DataFrame:
+    """Where each held-out map puts its evidence, with the candidate's outcome."""
+    inputs = load_inputs()
+    predictions = load_predictions()[name]
+    backbone = nets.resnet_backbone(True)
+    images = render_many(inputs.windows)
+    frames = []
+    for held_out, model in load_fold_models(name).items():
+        rows = np.flatnonzero((predictions["recording"] == held_out).to_numpy())
+        cams = gradcam(images[rows], backbone, model)
+        regions = evidence_regions(cams, inputs.windows[rows])
+        frames.append(regions.set_index(pd.Index(rows)))
+    table = pd.concat(frames).sort_index()
+    table = predictions[["recording", "start", "end", "label", "probability", "keep"]].join(table)
+    table["outcome"] = outcome(predictions)
+    write_table(table, vision_dir("gradcam_regions.csv"))
+    return table
