@@ -10,11 +10,14 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import torch
+from scipy.ndimage import maximum_filter
 from torch import nn
 from torch.nn import functional
 
 from spindlebench.vision import nets
-from spindlebench.vision.render import candidate_columns
+from spindlebench.vision.render import INK, candidate_columns
+
+NEAR_INK = 1 / 14
 
 
 def feature_maps(backbone: nn.Module) -> nn.Module:
@@ -43,18 +46,33 @@ def gradcam(images: np.ndarray, backbone: nn.Module, model, batch_size: int = 32
     return np.concatenate(out) if out else np.zeros((0, size, size), dtype=np.float32)
 
 
-def evidence_regions(cams: np.ndarray, windows: np.ndarray) -> pd.DataFrame:
-    """Share of each map's mass in the broad (top) panel and inside the candidate's columns."""
+def near_ink(image: np.ndarray, radius: int) -> np.ndarray:
+    """Pixels within `radius` of a trace, for a grey image or the two trace channels."""
+    ink = image == INK if image.ndim == 2 else (image[:2] == INK).any(axis=0)
+    return maximum_filter(ink, size=2 * radius + 1)
+
+
+def evidence_regions(
+    cams: np.ndarray, windows: np.ndarray, images: np.ndarray | None = None
+) -> pd.DataFrame:
+    """Share of each map's mass in the top half, inside the candidate's columns and near ink.
+
+    `near_ink` is the share within NEAR_INK of the image size from a trace (half a layer-4 cell
+    at 224 px) and `ink_area` the share of pixels that region covers, its value for a flat map.
+    """
     rows = []
-    for cam, window in zip(cams, windows, strict=True):
+    for k, (cam, window) in enumerate(zip(cams, windows, strict=True)):
         size = cam.shape[-1]
         total = max(float(cam.sum()), 1e-12)
         inside = candidate_columns(window[2], size)
-        rows.append(
-            {
-                "broad_panel": float(cam[: size // 2].sum()) / total,
-                "candidate_columns": float(cam[:, inside].sum()) / total,
-                "candidate_width": float(inside.mean()),
-            }
-        )
+        row = {
+            "broad_panel": float(cam[: size // 2].sum()) / total,
+            "candidate_columns": float(cam[:, inside].sum()) / total,
+            "candidate_width": float(inside.mean()),
+        }
+        if images is not None:
+            region = near_ink(images[k], max(round(size * NEAR_INK), 1))
+            row["near_ink"] = float(cam[region].sum()) / total
+            row["ink_area"] = float(region.mean())
+        rows.append(row)
     return pd.DataFrame(rows)

@@ -171,3 +171,32 @@ def test_embed_with_random_resnet_returns_512_features():
     out = nets.embed(images, nets.resnet_backbone(pretrained=False))
     assert out.shape == (2, 512)
     assert np.all(np.isfinite(out))
+
+
+def test_imagenet_batch_gives_colour_layout_for_grey_and_colour_images():
+    rng = np.random.default_rng(0)
+    grey = nets.imagenet_batch(rng.random((3, 16, 16)))
+    colour = nets.imagenet_batch(rng.random((3, 3, 16, 16)))
+    assert grey.shape == (3, 3, 16, 16)
+    assert colour.shape == (3, 3, 16, 16)
+
+
+def test_imagenet_batch_grey_equals_the_same_image_repeated_over_channels():
+    grey = np.random.default_rng(1).random((2, 16, 16)).astype(np.float32)
+    colour = np.repeat(grey[:, None], 3, axis=1)
+    assert torch.equal(nets.imagenet_batch(grey), nets.imagenet_batch(colour))
+
+
+def test_imagenet_batch_normalises_each_colour_channel_separately():
+    images = np.zeros((1, 3, 4, 4), dtype=np.float32)
+    out = nets.imagenet_batch(images)
+    expected = -torch.tensor(nets.IMAGENET_MEAN) / torch.tensor(nets.IMAGENET_STD)
+    assert torch.allclose(out[0, :, 0, 0], expected)
+    assert not torch.allclose(out[0, 0], out[0, 2])
+
+
+def test_embed_accepts_colour_images():
+    images = np.random.default_rng(0).random((2, 3, 64, 64)).astype(np.float32)
+    out = nets.embed(images, nets.resnet_backbone(pretrained=False))
+    assert out.shape == (2, 512)
+    assert np.all(np.isfinite(out))

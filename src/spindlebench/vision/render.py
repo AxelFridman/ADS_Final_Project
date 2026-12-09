@@ -1,4 +1,9 @@
-"""Candidate windows drawn as a scorer sees them: two traces at a fixed microvolt scale."""
+"""Candidate windows drawn as a scorer sees them: two traces at a fixed microvolt scale.
+
+The stacked layout draws both traces in one grey image with a blank band between them; the
+channels layout gives each trace the full image height in its own colour channel, with the
+candidate shading in the third, so no part of the image is empty by construction.
+"""
 
 from __future__ import annotations
 
@@ -28,6 +33,7 @@ class Display:
     sigma_span: float = SIGMA_SPAN
     gain: float = 1.0
     thickness: int = 2
+    layout: str = "stacked"
 
     def spans(self) -> tuple[float, float]:
         return self.broad_span / self.gain, self.sigma_span / self.gain
@@ -65,7 +71,9 @@ def candidate_columns(extent: np.ndarray, width: int) -> np.ndarray:
 
 
 def render(window: np.ndarray, display: Display = Display()) -> np.ndarray:
-    """One grayscale image in [0, 1]: broad trace on top, sigma trace below, candidate shaded."""
+    """One image in [0, 1]: (size, size) when stacked, (3, size, size) in the channels layout."""
+    if display.layout == "channels":
+        return render_channels(window, display)
     broad, sigma, extent = np.asarray(window, dtype=float)
     size = display.size
     image = np.full((size, size), PAPER, dtype=np.float32)
@@ -77,9 +85,24 @@ def render(window: np.ndarray, display: Display = Display()) -> np.ndarray:
     return image
 
 
+def render_channels(window: np.ndarray, display: Display = Display()) -> np.ndarray:
+    """Broad trace, sigma trace and candidate shading as three full-height channels."""
+    broad, sigma, extent = np.asarray(window, dtype=float)
+    size = display.size
+    image = np.full((3, size, size), PAPER, dtype=np.float32)
+    broad_span, sigma_span = display.spans()
+    draw_trace(image[0], broad, broad_span, display.thickness)
+    draw_trace(image[1], sigma, sigma_span, display.thickness)
+    image[2][:, candidate_columns(extent, size)] = SHADE
+    return image
+
+
 def render_many(windows: np.ndarray, display: Display = Display()) -> np.ndarray:
-    """Images of shape (n, size, size) for windows of shape (n, 3, n_samples)."""
-    out = np.empty((len(windows), display.size, display.size), dtype=np.float32)
+    """Images of shape (n, size, size), or (n, 3, size, size) in the channels layout."""
+    shape = (display.size, display.size)
+    if display.layout == "channels":
+        shape = (3, *shape)
+    out = np.empty((len(windows), *shape), dtype=np.float32)
     for i, window in enumerate(windows):
         out[i] = render(window, display)
     return out

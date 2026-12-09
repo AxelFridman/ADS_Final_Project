@@ -24,7 +24,9 @@ def main(argv: list[str] | None = None) -> int:
         elif step == "display":
             print(pipeline.run_display()["display_summary"])
         else:
-            print(pipeline.run_gradcam().groupby("outcome").mean(numeric_only=True))
+            for variant in (None, *pipeline.VARIANTS):
+                regions = pipeline.run_gradcam(variant)
+                print(variant or "stacked", regions.groupby("outcome").mean(numeric_only=True))
     return 0
 
 

@@ -7,7 +7,7 @@ every model judges exactly the candidates the feature filter judged.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -45,9 +45,16 @@ from spindlebench.vision.experiment import (
 )
 from spindlebench.vision.gradcam import evidence_regions, gradcam
 from spindlebench.vision.render import SIZE, Display, render_many
+from spindlebench.vision.windows import WINDOW
 
 SEEDS = (0, 1, 2)
 HIGH_RESOLUTION = 448
+CROP = 3.0
+VARIANTS = {
+    "channels": (Display(layout="channels"), WINDOW),
+    "crop": (Display(), CROP),
+    "channels_crop": (Display(layout="channels"), CROP),
+}
 VOTES = [*(vote_column(name) for name in PRIMARY), "n_votes"]
 
 
@@ -90,17 +97,48 @@ def embedding(
     return pd.DataFrame(values, columns=[f"emb_{i}" for i in range(values.shape[1])])
 
 
+def variant_view(inputs: VisionInputs, variant: str | None) -> tuple[np.ndarray, Display]:
+    """Windows and display of a rendering variant; None is the primary 5 s stacked view."""
+    if variant is None:
+        return inputs.windows, Display()
+    display, length = VARIANTS[variant]
+    if length == WINDOW:
+        return inputs.windows, display
+    return recording_windows(inputs.recordings, inputs.candidates, length), display
+
+
 def cached_embedding(
-    inputs: VisionInputs, pretrained: bool, seed: int = 0, size: int = SIZE
+    inputs: VisionInputs,
+    pretrained: bool,
+    seed: int = 0,
+    size: int = SIZE,
+    variant: str | None = None,
 ) -> pd.DataFrame:
     name = "pretrained" if pretrained else f"random_s{seed}"
     name += "" if size == SIZE else f"_{size}px"
+    name += "" if variant is None else f"_{variant}"
     path = vision_dir("embeddings", f"{name}.pkl")
     if path.exists():
         return read_object(path)
-    frame = embedding(inputs.windows, pretrained, seed, Display(size=size))
+    windows, display = variant_view(inputs, variant)
+    frame = embedding(windows, pretrained, seed, replace(display, size=size))
     write_object(frame, path)
     return frame
+
+
+def variant_models(inputs: VisionInputs, variant: str, seeds: Sequence[int] = SEEDS) -> dict:
+    """The image models again on one rendering variant: no blank band, tight crop, or both."""
+    pretrained = cached_embedding(inputs, True, variant=variant)
+    models = {
+        f"image_pretrained_{variant}": (pretrained, make_model("logistic")),
+        f"image_pretrained_{variant}_cv": (pretrained, tuned_logistic()),
+    }
+    for seed in seeds:
+        models[f"image_random_{variant}_s{seed}"] = (
+            cached_embedding(inputs, False, seed, variant=variant),
+            make_model("logistic"),
+        )
+    return models
 
 
 def high_resolution_models(
@@ -196,6 +234,7 @@ def run_comparison(
     plan = {
         **logistic_models(inputs, seeds),
         **high_resolution_models(inputs, seeds),
+        **{k: v for variant in VARIANTS for k, v in variant_models(inputs, variant, seeds).items()},
         **network_models(inputs, kinds, seeds),
     }
     if names is not None:
@@ -255,13 +294,14 @@ def default_pairs(names: Sequence[str]) -> list[tuple[str, str]]:
         pairs += [("image_pretrained_cv", m) for m in names if m.startswith("signal_cnn")]
     if "image_pretrained_votes" in names:
         pairs.append(("image_pretrained_votes", "image_pretrained"))
-    high = f"image_pretrained_{HIGH_RESOLUTION}"
-    if high in names:
-        pairs.append((high, "image_pretrained"))
-        random_high = f"image_random_{HIGH_RESOLUTION}_s"
-        pairs += [(high, m) for m in names if m.startswith((random_high, "signal_cnn"))]
-    if f"{high}_cv" in names:
-        pairs += [(f"{high}_cv", "filter_no_votes_cv"), (f"{high}_cv", "image_pretrained_cv")]
+    for suffix in (str(HIGH_RESOLUTION), *VARIANTS):
+        view = f"image_pretrained_{suffix}"
+        if view in names:
+            pairs.append((view, "image_pretrained"))
+            random_view = f"image_random_{suffix}_s"
+            pairs += [(view, m) for m in names if m.startswith((random_view, "signal_cnn"))]
+        if f"{view}_cv" in names:
+            pairs += [(f"{view}_cv", "filter_no_votes_cv"), (f"{view}_cv", "image_pretrained_cv")]
     return pairs
 
 
@@ -303,20 +343,23 @@ def outcome(predictions: pd.DataFrame) -> pd.Series:
     return pd.Series(names, index=predictions.index)
 
 
-def run_gradcam(name: str = "image_pretrained") -> pd.DataFrame:
-    """Where each held-out map puts its evidence, with the candidate's outcome."""
+def run_gradcam(variant: str | None = None) -> pd.DataFrame:
+    """Where each held-out map of the pretrained image model puts its evidence, with outcomes."""
+    name = "image_pretrained" if variant is None else f"image_pretrained_{variant}"
     inputs = load_inputs()
     predictions = load_predictions()[name]
     backbone = nets.resnet_backbone(True)
-    images = render_many(inputs.windows)
+    windows, display = variant_view(inputs, variant)
+    images = render_many(windows, display)
     frames = []
     for held_out, model in load_fold_models(name).items():
         rows = np.flatnonzero((predictions["recording"] == held_out).to_numpy())
         cams = gradcam(images[rows], backbone, model)
-        regions = evidence_regions(cams, inputs.windows[rows])
+        regions = evidence_regions(cams, windows[rows], images[rows])
         frames.append(regions.set_index(pd.Index(rows)))
     table = pd.concat(frames).sort_index()
     table = predictions[["recording", "start", "end", "label", "probability", "keep"]].join(table)
     table["outcome"] = outcome(predictions)
-    write_table(table, vision_dir("gradcam_regions.csv"))
+    suffix = "" if variant is None else f"_{variant}"
+    write_table(table, vision_dir(f"gradcam_regions{suffix}.csv"))
     return table

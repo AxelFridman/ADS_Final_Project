@@ -43,8 +43,10 @@ def resnet_backbone(pretrained: bool = True, seed: int = 0) -> nn.Module:
 
 
 def imagenet_batch(images: np.ndarray) -> torch.Tensor:
-    x = torch.from_numpy(np.ascontiguousarray(images, dtype=np.float32))[:, None]
-    x = x.expand(-1, 3, -1, -1)
+    """Grey images (n, H, W) repeated over RGB, or colour images (n, 3, H, W), normalised."""
+    x = torch.from_numpy(np.ascontiguousarray(images, dtype=np.float32))
+    if x.ndim == 3:
+        x = x[:, None].expand(-1, 3, -1, -1)
     mean = torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1)
     std = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
     return (x - mean) / std
@@ -52,7 +54,7 @@ def imagenet_batch(images: np.ndarray) -> torch.Tensor:
 
 @torch.no_grad()
 def embed(images: np.ndarray, backbone: nn.Module, batch_size: int = 64) -> np.ndarray:
-    """Backbone features of grayscale images in [0, 1], shape (n, 512)."""
+    """Backbone features of images in [0, 1], grey or three-channel, shape (n, 512)."""
     backbone.eval()
     parts = [
         backbone(imagenet_batch(images[i : i + batch_size])).numpy()

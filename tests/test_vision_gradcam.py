@@ -129,3 +129,55 @@ def test_evidence_regions_zero_map_gives_zero_shares():
 def test_evidence_regions_rejects_mismatched_lengths():
     with pytest.raises(ValueError):
         gradcam.evidence_regions(np.ones((2, 20, 20)), windows(3))
+
+
+def grey_image(size=28, ink=((14, 14),)):
+    image = np.ones((size, size), dtype=np.float32)
+    for row, column in ink:
+        image[row, column] = 0.0
+    return image
+
+
+def test_near_ink_marks_a_square_round_a_single_grey_ink_pixel():
+    region = gradcam.near_ink(grey_image(), 3)
+    assert region.sum() == 7 * 7
+    assert region[11:18, 11:18].all()
+    assert not region[10, 14]
+    assert not region[14, 18]
+
+
+def test_near_ink_on_colour_image_uses_only_the_two_trace_channels():
+    image = np.ones((3, 28, 28), dtype=np.float32)
+    image[2, 5, 5] = 0.0
+    assert not gradcam.near_ink(image, 2).any()
+    image[1, 20, 20] = 0.0
+    region = gradcam.near_ink(image, 2)
+    assert region.sum() == 5 * 5
+    assert region[20, 20]
+
+
+def test_evidence_regions_without_images_has_no_ink_columns():
+    out = gradcam.evidence_regions(np.ones((1, 28, 28)), windows(1))
+    assert "near_ink" not in out.columns
+    assert "ink_area" not in out.columns
+
+
+def test_evidence_regions_cam_on_the_ink_is_all_near_ink():
+    image = grey_image()
+    cam = (image == 0.0).astype(float)[None]
+    out = gradcam.evidence_regions(cam, windows(1), images=image[None])
+    assert out.loc[0, "near_ink"] == pytest.approx(1.0)
+    assert out.loc[0, "ink_area"] < 0.1
+
+
+def test_evidence_regions_flat_cam_near_ink_equals_ink_area():
+    image = grey_image(ink=((6, 6), (20, 22)))
+    out = gradcam.evidence_regions(np.ones((1, 28, 28)), windows(1), images=image[None])
+    assert out.loc[0, "near_ink"] == pytest.approx(out.loc[0, "ink_area"])
+    assert 0.0 < out.loc[0, "ink_area"] < 1.0
+
+
+def test_evidence_regions_ink_radius_scales_with_image_size():
+    image = grey_image(size=28)
+    out = gradcam.evidence_regions(np.ones((1, 28, 28)), windows(1), images=image[None])
+    assert out.loc[0, "ink_area"] == pytest.approx(25 / 28**2)

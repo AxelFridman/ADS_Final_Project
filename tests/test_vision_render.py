@@ -1,6 +1,15 @@
 import numpy as np
 
-from spindlebench.vision.render import INK, PAPER, SHADE, Display, render, render_many
+from spindlebench.vision.render import (
+    INK,
+    PAPER,
+    SHADE,
+    Display,
+    candidate_columns,
+    render,
+    render_channels,
+    render_many,
+)
 
 N = 500
 
@@ -90,3 +99,63 @@ def test_display_spans_divide_by_gain():
     assert Display().spans() == (100.0, 40.0)
     assert Display(gain=2.0).spans() == (50.0, 20.0)
     assert Display(broad_span=80.0, sigma_span=30.0, gain=4.0).spans() == (20.0, 7.5)
+
+
+def test_channels_image_shape_dtype_and_range():
+    image = render_channels(blank((100, 200)), Display(size=64, layout="channels"))
+    assert image.shape == (3, 64, 64)
+    assert image.dtype == np.float32
+    assert image.min() >= 0.0
+    assert image.max() <= 1.0
+
+
+def test_render_with_channels_layout_equals_render_channels():
+    display = Display(size=64, layout="channels")
+    window = blank((100, 200))
+    assert np.array_equal(render(window, display), render_channels(window, display))
+
+
+def test_render_many_channels_stacks_colour_images():
+    out = render_many(np.zeros((4, 3, N)), Display(size=64, layout="channels"))
+    assert out.shape == (4, 3, 64, 64)
+    assert out.dtype == np.float32
+
+
+def test_channels_zero_window_draws_each_trace_on_the_full_height_midline():
+    size = 64
+    image = render_channels(blank(), Display(size=size, layout="channels"))
+    for channel in (0, 1):
+        rows = ink_rows(image[channel])
+        assert rows.size > 0
+        assert np.all(np.abs(rows - size // 2) <= 2)
+
+
+def test_channels_third_channel_is_shade_in_candidate_columns_and_paper_elsewhere():
+    size = 64
+    window = blank((100, 200))
+    image = render_channels(window, Display(size=size, layout="channels"))
+    columns = candidate_columns(window[2], size)
+    assert columns.any()
+    assert not columns.all()
+    assert np.all(image[2][:, columns] == SHADE)
+    assert np.all(image[2][:, ~columns] == PAPER)
+    assert not (image[2] == INK).any()
+
+
+def test_channels_trace_channels_have_no_shade():
+    image = render_channels(blank((100, 200)), Display(size=64, layout="channels"))
+    assert not (image[0] == SHADE).any()
+    assert not (image[1] == SHADE).any()
+
+
+def test_channels_gain_makes_a_deflection_taller():
+    window = blank()
+    window[0] = 50.0 * np.sin(2 * np.pi * 1.0 * np.arange(N) / 100.0)
+    low = ink_rows(render_channels(window, Display(layout="channels", gain=1.0))[0])
+    high = ink_rows(render_channels(window, Display(layout="channels", gain=2.0))[0])
+    assert (high.max() - high.min()) > (low.max() - low.min())
+
+
+def test_default_layout_still_renders_a_grey_image():
+    assert Display().layout == "stacked"
+    assert render(blank((100, 200)), Display(size=64)).shape == (64, 64)
