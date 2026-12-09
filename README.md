@@ -59,4 +59,10 @@ spindlebench run --workers 6   # everything
 nights. Event tables, per-night summaries, N2 spectra and model files stay local, since
 `results/` is not committed.
 
+## Contributing
+
+`main` holds released work and `develop` collects finished features. Branch from `develop`
+(`feat/...`, `fix/...`, `docs/...`), open a pull request back into `develop`, and merge it once
+CI (ruff and pytest) passes. `develop` reaches `main` through a release pull request.
+
 Work in progress.
