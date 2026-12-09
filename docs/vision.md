@@ -329,3 +329,31 @@ Logged while working without review; each entry gives the decision and its reaso
       224 px. Using the extra detail would need fine-tuning, which costs about 4× the 224-px
       estimate (decision 12) and is out of reach on CPU.
     - 224 px stays the primary display, and 448 px is reported as a sensitivity analysis.
+18. **Rendering layout: no blank band, and a tight crop.** Reviewing the Grad-CAM maps, Omer saw
+    much of the evidence in the blank band between the two traces. Measured on all 428
+    candidates, the share of evidence within 16 px of a trace is 0.70–0.83 of what a flat map
+    would give, so the maps do avoid the traces. Three renderings were tried with the same
+    frozen ResNet-18 and logistic head:
+    - `channels`: each trace gets the full height in its own colour channel (broad red, sigma
+      green, candidate shading blue), so there is no blank band.
+    - `crop`: a 3 s window instead of 5 s. Candidates last 0.3–1.8 s (median 0.7 s), so a fixed
+      3 s keeps every candidate whole with about a second each side, at one time scale for all.
+    - `channels_crop`: both.
+
+    | Layout | Model A F1 (union) | vs stacked (ΔF1, 95 % CI) | Evidence near traces vs chance |
+    |---|---|---|---|
+    | stacked (primary) | 0.757 | — | 0.70–0.83 |
+    | channels | 0.707 | −0.050 (−0.099 to −0.010) | 0.98–1.09 |
+    | crop | 0.717 | −0.040 (−0.082 to 0.001) | 0.67–0.75 |
+    | channels_crop | 0.750 | −0.007 (−0.036 to 0.018) | 0.78–0.99 |
+
+    - The channels layout moves the evidence onto the traces and onto the candidate (evidence
+      on the candidate is 1.06–1.29 × its width for TP, FP and FN, against 0.62–0.71 when
+      stacked), but F1 falls.
+    - No layout beats the stacked one, and every layout stays below the filter without votes.
+    - With `channels_crop`, ImageNet weights beat random ones again (+0.017 to +0.032, 6 of 8
+      excerpts); with `channels` or `crop` alone they do not.
+    - Where the maps look does not change the answer: the frozen features do not extract more
+      from the traces when made to look at them. The stacked layout stays primary; the others
+      are reported as a sensitivity analysis. The near-trace share is coarse, since a layer-4
+      cell is 32 px and the 16-px band around the traces covers about half the image.
