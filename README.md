@@ -58,6 +58,7 @@ spindlebench run dreams        # every variant against the experts, threshold sw
 spindlebench run sleep-edf     # 44 nights x 2 channels x 2 artifact arms x 19 variants, spectra, multiverse
 spindlebench run cassette      # 153 drug-free nights x 11 variants on Fpz-Cz: night-to-night reliability, age trend
 spindlebench run simulation    # accuracy grid with confounders and replicated virtual trials
+spindlebench run vision        # image, 1D and feature models on the same candidates, display sweep, Grad-CAM
 spindlebench run --workers 6   # everything
 ```
 
@@ -72,12 +73,13 @@ model files stay local, since `results/` is not committed.
 With `--workers 6` on a laptop, `run sleep-edf` takes about an hour per artifact arm and
 `run cassette` about an hour.
 
-The vision comparison ([docs/vision.md](docs/vision.md)) needs the optional extra
-(`pip install -e ".[vision]"`, CPU torch) and the candidates of `run dreams`:
-
-```bash
-python -m spindlebench.vision          # image vs 1D vs feature models, statistics, display sweep, Grad-CAM (30 min or more)
-```
+`run vision` judges the DREAMS candidates from the trace itself
+([docs/vision.md](docs/vision.md)). It needs the optional extra
+(`pip install -e ".[vision]"`, CPU torch) and the candidates of `run dreams`, and its first run
+downloads the ImageNet weights of ResNet-18. It takes 30 minutes or more on a laptop CPU; a
+repeat reuses the cached embeddings and predictions (`--refresh` recomputes them) and takes about
+5 minutes. Without the extra, `spindlebench run` skips it with a warning. The small image
+CNN is an optional addition: `python -m spindlebench.vision comparison --image-cnn`.
 
 ## Notebooks
 
