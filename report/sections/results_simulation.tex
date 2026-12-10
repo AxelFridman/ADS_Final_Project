@@ -1,0 +1,50 @@
+\subsection{Simulation: counts follow amplitude and background, not only spindles}\label{sec:simulation}
+
+\paragraph{How realistic the simulation is.} The simulated N2 matches real Fpz-Cz placebo nights in total power (230 against 199\,$\mu$V$^2$), but not in shape (\fig{fig:sim-spectrum}). Its sigma peak rises 26-fold above the $1/f$ line rather than 4.6-fold (1.42 against 0.66 in $\log_{10}$ power), its aperiodic exponent is steeper (2.49 against 2.30), and it carries four times less beta power (0.8 against 3.0\,$\mu$V$^2$). The 3.5\uV{} of background 11--16\,Hz noise therefore sets a harder task than real N2 for detectors that compare sigma power with its surroundings, A7 above all, and an easier one for detectors that are sensitive to beta.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/sim_spectrum.png}
+\caption{N2 power spectra of the simulated nights and of the 22 placebo nights on Fpz-Cz (median and interquartile range).}
+\label{fig:sim-spectrum}
+\end{figure}
+
+\paragraph{Accuracy.} Recall climbs with amplitude for every detector, from 12--31\% at 10\uV{} peak to peak to 67--92\% at 45\uV{} (\fig{fig:sim-amplitude}). Precision separates the detectors more. RMS, the dual threshold and the consensus are almost always right above 20\uV. YASA's precision stays below 0.80 even for the largest spindles, and A7's is 0.34 at 10\uV. At 27\uV, close to the mean amplitude of Warby's expert spindles, F1 is 0.74 for RMS, 0.79 for the dual threshold, 0.59 for YASA and 0.51 for A7. This is the reverse of the ranking against the DREAMS experts, which is a first warning that a benchmark on synthetic data can rank detectors by how well they fit the simulator rather than by how well they match human scoring. Published readings of one detector differ by up to 0.32 F1 at the same amplitude (A7 with and without its context classifier).
+
+Confounders cost less than amplitude does. Alpha bursts cost up to 0.11 F1, K-complexes up to 0.08 and muscle bursts at most 0.03. Where they become false positives, they do so selectively: in nights with alpha bursts, the bursts account for 75\% of the pilot RMS detector's false positives and 84\% of Nir's dual threshold's, but for only 3\% of YASA's and 2\% of A7's. Muscle bursts and K-complexes trigger almost none.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/sim_amplitude.png}
+\caption{Recall, precision and F1 on simulated nights without confounders, by the peak-to-peak amplitude of the inserted spindles (three nights per amplitude). The dashed line marks the amplitude at which a spindle's 11--16\,Hz RMS equals the background's.}
+\label{fig:sim-amplitude}
+\end{figure}
+
+\paragraph{Counts follow amplitude.} With the same spindles, raising their amplitude by 25\% from 27\uV{} adds between 8\% (A7) and 43\% (A7-confirmed RMS) detections; 26\% for RMS and 17\% for the dual threshold. YASA is the exception: its false detections keep its count between 0.93 and 1.17 per inserted spindle at every amplitude. A drug that makes spindles larger without making them more frequent would therefore raise the reported density of every detector except YASA.
+
+\paragraph{Virtual crossover trials.} Each trial simulates 22 subjects with a 5-minute placebo night and a 5-minute drug night, replicated 50 times per design (\fig{fig:sim-trials}). With no effect, the detectors' Wilcoxon tests reject in 4--14\% of trials, against a nominal 5\%. A real rise of 25\% in spindle density is detected in at most 46\% of trials (the dual threshold), against 76\% for the count of inserted spindles. A7 detects it in only 4\%. Changes that add no spindle at all are detected far more often. A 25\% rise in amplitude reaches significance in 10--48\% of trials, depending on the detector. Adding 2\uV{} of 11--16\,Hz noise reads as a median change of $+111\%$ for YASA and $-88\%$ for A7 and is significant for both in every trial. Adding 3\uV{} of 16--30\,Hz noise raises A7's count by a median of about 160\%. With no spindle added, at least 20 of 22 subjects show more spindles in 100\% of the sigma-noise trials for YASA and in 98\% of the beta-noise trials for A7, the kind of near-unanimity the pilot reported.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/sim_trials.png}
+\caption{Median per-subject change in density in 50 simulated crossover trials per design (dots), with the median over trials (bar). Only the density design adds spindles; ``ground truth'' counts the inserted spindles.}
+\label{fig:sim-trials}
+\end{figure}
+
+\paragraph{Background changes of temazepam's size.} The trial designs exaggerate: 2\uV{} of sigma noise multiplies sigma power by 2.35, whereas temazepam multiplied it by 1.16. The background counterfactuals therefore change one spectral property at a time over a range that includes temazepam's median change on Fpz-Cz, while inserting exactly the same spindles. That median change is total power $\times 0.74$, aperiodic exponent $-0.26$ and sigma power $\times 1.16$ (\fig{fig:sim-sweeps}). At temazepam's size, each change alone moves the count of some detector by $-42\%$ to $+92\%$, and YASA and A7 move in opposite directions on every axis. Lower total power raises YASA's count and lowers A7's; a flatter spectrum raises A7's count by 92\% and lowers YASA's; more sigma raises YASA's and lowers A7's. RMS and the dual threshold, whose thresholds scale with the night's own sigma amplitude, move by less than 10\%.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/sim_background_sweeps.png}
+\caption{Detections in nights with a changed background divided by detections in the same nights with the original background, with the same spindles inserted (six seeds). Dashed: temazepam's median change on artifact-rejected Fpz-Cz nights.}
+\label{fig:sim-sweeps}
+\end{figure}
+
+Applying all three changes at once yields the change that a temazepam-like background produces with no change in spindles: $+21\%$ for YASA, $+10\%$ for A7, $-4\%$ for A7-confirmed RMS, $-8\%$ for the dual threshold and $-11\%$ for RMS (\fig{fig:sim-forest}). Treating the whole rise in sigma power as background is the most sceptical reading, since part of it is made by the spindles themselves. Removing these background-only changes from the real effects leaves a change the background does not explain of $+5\%$ for A7, $+8\%$ for the dual threshold, $+19\%$ for A7-confirmed RMS, $+21\%$ for RMS and $+59\%$ for YASA. All five are positive, but they still range from $+5\%$ to $+59\%$.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/sim_background_forest.png}
+\caption{Real change in N2 density on temazepam (Fpz-Cz, artefact epochs rejected, 22 subjects; geometric mean ratio and 95\% CI) beside the change a temazepam-like background produces in simulation with the spindles held fixed (diamonds).}
+\label{fig:sim-forest}
+\end{figure}

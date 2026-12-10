@@ -1,0 +1,37 @@
+\section{Discussion}
+
+\paragraph{The detector decides a large part of the answer.} On the same 44 nights, the estimated effect of temazepam on N2 spindle density runs from $-16\%$ to $+159\%$ across 19 detector variants. In the multiverse of 304 analyses, the detector explains 37\% of the variance of the effect, three times as much as channel, stage set, artefact handling and subject set together. The pilot's observation generalises from 10 to 22 subjects. YASA reports more spindles on temazepam in every subject ($+92\%$). RMS reports a small but significant rise ($+8\%$, in 16 of 22 subjects). A7, A7-confirmed RMS and the dual threshold report no significant change. The detector decides the size of an effect that is not in doubt as well: every variant finds that spindle density falls with age, by anything from 7\% to 37\% per decade. None of these detectors is broken: each matches human experts to some degree on DREAMS, and A7 matches them as well as the experts match each other. They simply measure different things.
+
+\paragraph{Three mechanisms make detectors disagree.} The simulation isolates three ways in which a detector's count can change without the number of spindles changing, and the temazepam nights show all three.
+\begin{itemize}
+\item \emph{Amplitude.} Most detectors count more spindles when the spindles grow larger. In simulation, a 25\% increase in amplitude adds 8--43\% detections for every detector except YASA, whose false detections keep its count near one per inserted spindle. On temazepam, the detected spindles are larger for six of seven detectors and longer for all seven, so part of any rise in density reported by RMS-like detectors is a rise in amplitude.
+\item \emph{Background.} Temazepam lowered delta power by 28\%, flattened the aperiodic slope and raised relative sigma power by 55\%. This is the signature that benzodiazepine-receptor agonists leave on the sleep EEG: less slow-wave activity and more spindle-frequency activity \citep{borbely1985,aeschbach1994}. With the spindles held fixed, a background changed this way raises YASA's count by 21\% and lowers RMS's by 11\%. YASA's fixed threshold on relative sigma power reads a fall in delta as a gain in spindles. Thresholds that adapt to the night's own sigma amplitude, as RMS and the dual threshold do, absorb part of a real increase.
+\item \emph{Artefacts.} Long artefacts on a few placebo nights inflate night-level thresholds. On Pz-Oz they turned a $+48\%$ consensus effect into $+172\%$.
+\end{itemize}
+The four primary detectors agree on which subjects respond most (per-subject changes correlate at $\rho=0.69$ to 0.91) but not on how much. Each detector adds its own offset to a common signal, as these mechanisms predict.
+
+\paragraph{What temazepam probably does to spindles.} Without expert scoring of the Sleep-EDF nights, the true change in density cannot be known. Three results nonetheless constrain it. First, every detector's spindles become slower, longer and, for six of seven, larger, and the sigma peak moves from 13.8 to 13.5\,Hz. A high-density EEG study of temazepam reported the same: slower spindle waveforms and longer spindles, with amplitude and density increased in some regions and the density of faster spindles reduced \citep{plante2015}. A detector's density effect therefore depends on which part of the spindle band it counts. Second, after subtracting what a temazepam-like background does to each detector in simulation, the change left unexplained is positive for all five detectors tested: $+5\%$ for A7, $+8\%$ to $+21\%$ for the dual threshold and the two RMS rules, and $+59\%$ for YASA. Third, A7, the only single detector that reaches the experts' agreement on DREAMS, gives $+16\%$ (not significant). The filter, which beats it on DREAMS but keeps almost every candidate on these nights, gives $+27\%$. The most defensible reading is that temazepam makes spindles larger, longer and slower, and raises their density by somewhere between a few percent and about a fifth. A near-doubling (YASA) and no change at all (the dual threshold) both say more about the detector than about the drug.
+
+\input{sections/discussion_reliability}
+
+\paragraph{Benchmarks disagree with each other.} The simulation ranks the detectors almost in reverse of the DREAMS experts. A7 is the weakest detector on simulated N2 (F1 0.51 at 27\uV) and the strongest of the four against the DREAMS experts (0.70). The simulated background raises its sigma peak 26-fold above the $1/f$ line, against 4.6-fold in real N2. This makes the simulated task harder than real N2 for a detector that compares sigma power with its surroundings, as A7 does. A simulation is useful for questions it can answer by construction, such as what a change in background does with the spindles held fixed. It is a poor referee of which detector is best. In the other direction, the learned filter beats every detector and the experts' mutual agreement on DREAMS (F1 0.78). On the telemetry nights, however, its candidates carry more relative sigma power than on DREAMS (median 0.36 against 0.21), and it keeps 91\% of them against 78\%. A model trained on eight excerpts from patients recorded on central derivations does not transfer unchanged to frontal recordings of other people.
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item DREAMS contains eight excerpts from patients scored by two experts with different conventions, one of whom marked every spindle with a fixed 1\,s duration. Its gold standard is small and partly synthetic.
+\item The Sleep-EDF nights carry only Fpz-Cz and Pz-Oz at 100\,Hz, not the central derivations on which spindles are usually scored.
+\item No Sleep-EDF night was scored for spindles by experts, so the temazepam analysis compares detectors with each other rather than with a truth.
+\item The background counterfactual treats the whole rise in sigma power as background, which overstates the background's share. Its simulated spectrum differs from real N2 in exponent, sigma peak and beta power.
+\item The variance shares of the multiverse depend on which options were included: 19 variants against two channels and two stage sets.
+\item The cassette nights were recorded at home in older and more varied adults than the telemetry nights, so their night-to-night noise is only an approximate yardstick for a hospital crossover.
+\end{itemize}
+
+\paragraph{Recommendations.} A study that reports a drug effect on spindles should:
+\begin{enumerate}
+\item report it for at least two detectors built on different principles, one with fixed and one with night-relative thresholds, or as a specification curve;
+\item report density per minute of the analysed stage, never raw counts, since hypnotics change the amount of N2;
+\item reject artefacts, check each channel, and inspect every night on which a detector finds almost nothing;
+\item report how the detected spindles' amplitude, duration and frequency change, together with the N2 spectrum;
+\item score a subset of the study's own nights by experts to calibrate the detector, and estimate night-to-night noise from repeated drug-free nights before reading individual responses;
+\item simulate the drug's change in background with the spindles held fixed, to estimate how much of the effect the detector manufactures.
+\end{enumerate}
