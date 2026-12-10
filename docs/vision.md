@@ -242,8 +242,9 @@ claim.
   - `render.py` for the rasteriser and the display parameters;
   - `windows.py` for candidate windows and their arrays;
   - `nets.py` for the backbone embedding, the 1D CNN and training;
-  - `experiment.py` for the comparison set and the display sweep on top of `ml.cross_validate`.
-- **Pipeline and CLI:** `pipeline/vision.py` and `spindlebench run vision`, with images, embeddings
+  - `experiment.py` for the comparison set and the display sweep on top of `ml.cross_validate`;
+  - `pipeline.py` for the cached run, and `style.py` for model names and colours on top of `viz`.
+- **Pipeline and CLI:** `vision/pipeline.py` and `spindlebench run vision`, with images, embeddings
   and tables cached under `results/vision/` like the other pipelines.
 - **Dependencies:** an optional extra `vision = ["torch", "torchvision"]` with CPU wheels.
   - CI keeps installing `dev` only.
@@ -327,7 +328,7 @@ Logged while working without review; each entry gives the decision and its reaso
     scoring screen; the 1D network takes the longer input through its global pooling.
 11. **No CLI subcommand.** `spindlebench run vision` would require editing Axel's `cli.py`. The
     entry point is `python -m spindlebench.vision [comparison|statistics|display|gradcam]`; the
-    three lines `cli.py` would need are listed in the status file.
+    three lines `cli.py` would need are listed in the status file. Superseded by decision 20.
 12. **Fine-tuning ResNet-18's last block was skipped.** It used cached layer-3 features, no
     augmentation and 20 epochs, and one fit took 170 s. One fold with its 3 inner fits took about
     11 min, over the 5-min limit; all 8 folds would take about 91 min.
@@ -416,3 +417,12 @@ Logged while working without review; each entry gives the decision and its reaso
       wide stacked display still shows.
     - The stacked layout stays primary; every other layout is reported as a sensitivity
       analysis, and the answer to the research question is the same in all of them.
+20. **Integration with the rest of the package**, asked for by Axel after the PR was opened.
+    - `spindlebench run vision` runs the comparison, statistics, display sweep and Grad-CAM, and
+      `spindlebench run` ends with it. Without torch or torchvision, `run vision` exits with a
+      message naming the `vision` extra and `run all` skips it with a warning.
+    - There is no `--force`: the CLI already has `--refresh`, which here drops the cached
+      embeddings and predictions. `--workers` does not apply.
+    - `python -m spindlebench.vision` stays for single steps and the optional image CNN.
+    - Model names and colours live in `vision/style.py`. The feature filter now carries the same
+      name and colour as in the other notebooks ("ML filter").
