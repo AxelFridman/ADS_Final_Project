@@ -221,7 +221,7 @@ claim.
   - Rendering and window tests are pure NumPy.
   - Network tests use `pytest.importorskip("torch")` on tiny synthetic inputs.
   - ImageNet weights are downloaded once by torchvision on first use.
-- **Notebook:** `notebooks/05_vision.ipynb`, executed with outputs. It shows example renders, the
+- **Notebook:** `notebooks/06_vision.ipynb`, executed with outputs. It shows example renders, the
   comparison table with CIs, the display-sweep curves and Grad-CAM panels.
 - **Budget:** CPU only. Before any run expected to take more than about 10 minutes, measure one
   fold and ask first. The fine-tuned variants are the likely ones.
@@ -316,7 +316,7 @@ Logged while working without review; each entry gives the decision and its reaso
     - Thresholds move to 0.13–0.33 and F1 barely changes (model A 0.757 → 0.752; filter without
       votes 0.789 → 0.795). The conclusions do not depend on this choice.
     - The `_cv` twins are reported as a sensitivity analysis, not as the primary models.
-16. **README:** one paragraph on how to run the comparison and a row for notebook 05, as Axel's PRs
+16. **README:** one paragraph on how to run the comparison and a row for notebook 06, as Axel's PRs
     do for theirs. README is documentation, not a module, so this is within the "import only"
     rule.
 17. **448-px re-run.** At 224 px a 13 Hz spindle cycle spans about 3.4 px, so the image barely
