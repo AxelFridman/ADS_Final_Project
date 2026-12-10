@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import importlib
+import importlib.util
 import logging
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from spindlebench import __version__, paths
+
+VISION_REQUIREMENTS = ("torch", "torchvision")
+VISION_HINT = 'install the vision extra: pip install -e ".[vision]"'
+
+
+def _missing_vision_packages() -> list[str]:
+    return [name for name in VISION_REQUIREMENTS if importlib.util.find_spec(name) is None]
 
 
 def _download(args: argparse.Namespace) -> int:
@@ -32,8 +42,12 @@ def _download(args: argparse.Namespace) -> int:
 def _run(args: argparse.Namespace) -> int:
     from spindlebench import pipeline
 
-    everything = ("dreams", "sleep-edf", "cassette", "simulation")
+    everything = ("dreams", "sleep-edf", "cassette", "simulation", "vision")
     targets = everything if args.target == "all" else (args.target,)
+    missing = _missing_vision_packages() if "vision" in targets else []
+    if missing and args.target == "vision":
+        print(f"run vision needs {' and '.join(missing)}; {VISION_HINT}", file=sys.stderr)
+        return 1
     if "dreams" in targets:
         pooled = pipeline.run_expert_benchmark(refresh=args.refresh)["pooled"]
         best = pooled.sort_values("f1", ascending=False).head(5)
@@ -65,6 +79,18 @@ def _run(args: argparse.Namespace) -> int:
         pipeline.run_simulation_benchmark(seeds=tuple(range(args.seeds)), workers=args.workers)
         pipeline.run_virtual_trials(n_trials=args.trials, workers=args.workers)
         print(f"simulations written to {pipeline.results_path('simulation')}")
+    if "vision" in targets:
+        if missing:
+            logging.getLogger(__name__).warning(
+                "skipping vision, %s not installed; %s", " and ".join(missing), VISION_HINT
+            )
+        else:
+            vision = importlib.import_module("spindlebench.vision.pipeline")
+            board = vision.run_vision(refresh=args.refresh)["leaderboard"]
+            union = board.loc[board["gold"] == "union"]
+            best = union.sort_values("f1", ascending=False).head(5)
+            print(best[["model", "precision", "recall", "f1"]].round(3).to_string(index=False))
+            print(f"vision tables written to {pipeline.results_path('vision')}")
     return 0
 
 
@@ -98,10 +124,12 @@ def build_parser() -> argparse.ArgumentParser:
         "target",
         nargs="?",
         default="all",
-        choices=("dreams", "sleep-edf", "cassette", "simulation", "all"),
+        choices=("dreams", "sleep-edf", "cassette", "simulation", "vision", "all"),
     )
     run.add_argument("--workers", type=int, default=4, help="parallel processes")
-    run.add_argument("--refresh", action="store_true", help="ignore cached detections")
+    run.add_argument(
+        "--refresh", action="store_true", help="ignore cached detections and vision predictions"
+    )
     run.add_argument(
         "--channel", action="append", choices=("EEG Fpz-Cz", "EEG Pz-Oz"), help="Sleep-EDF channel"
     )

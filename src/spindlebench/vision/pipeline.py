@@ -243,8 +243,14 @@ def run_comparison(
     seeds: Sequence[int] = SEEDS,
     refresh: bool = False,
 ) -> dict[str, pd.DataFrame]:
-    """Predictions, per-excerpt scores and leaderboards against the union and expert 1."""
+    """Predictions, per-excerpt scores and leaderboards against the union and expert 1.
+
+    `refresh` drops the cached embeddings too, so everything is computed again.
+    """
     inputs = load_inputs()
+    if refresh:
+        for path in vision_dir("embeddings").glob("*.pkl"):
+            path.unlink()
     plan = {
         **logistic_models(inputs, seeds),
         **high_resolution_models(inputs, seeds),
@@ -383,3 +389,13 @@ def run_gradcam(variant: str | None = None) -> pd.DataFrame:
     suffix = "" if variant is None else f"_{variant}"
     write_table(table, vision_dir(f"gradcam_regions{suffix}.csv"))
     return table
+
+
+def run_vision(refresh: bool = False) -> dict[str, pd.DataFrame]:
+    """The whole comparison, as `spindlebench run vision`: models, statistics, display, Grad-CAM."""
+    outputs = run_comparison(refresh=refresh)
+    outputs["statistics"] = run_statistics()
+    outputs.update(run_display())
+    for variant in (None, *VARIANTS):
+        run_gradcam(variant)
+    return outputs
