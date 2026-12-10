@@ -58,6 +58,7 @@ spindlebench run dreams        # every variant against the experts, threshold sw
 spindlebench run sleep-edf     # 44 nights x 2 channels x 2 artifact arms x 19 variants, spectra, multiverse
 spindlebench run cassette      # 153 drug-free nights x 11 variants on Fpz-Cz: night-to-night reliability, age trend
 spindlebench run simulation    # accuracy grid with confounders and replicated virtual trials
+spindlebench run vision        # image, 1D and feature models on the same candidates, display sweep, Grad-CAM
 spindlebench run --workers 6   # everything
 ```
 
@@ -72,6 +73,14 @@ model files stay local, since `results/` is not committed.
 With `--workers 6` on a laptop, `run sleep-edf` takes about an hour per artifact arm and
 `run cassette` about an hour.
 
+`run vision` judges the DREAMS candidates from the trace itself
+([docs/vision.md](docs/vision.md)). It needs the optional extra
+(`pip install -e ".[vision]"`, CPU torch) and the candidates of `run dreams`, and its first run
+downloads the ImageNet weights of ResNet-18. It takes 30 minutes or more on a laptop CPU; a
+repeat reuses the cached embeddings and predictions (`--refresh` recomputes them) and takes about
+5 minutes. Without the extra, `spindlebench run` skips it with a warning. The small image
+CNN is an optional addition: `python -m spindlebench.vision comparison --image-cnn`.
+
 ## Notebooks
 
 The notebooks in `notebooks/` are committed with their outputs, so they can be read without
@@ -85,6 +94,7 @@ re-running them.
 | `03_false_positive_filter` | The learned false-positive filter: the candidate pool and its recall ceiling, which vote patterns are real spindles, a grid of models scored leave-one-excerpt-out, precision-recall and the threshold choice, calibration, feature importance, the learning curve, per-excerpt comparison with A7 and voting, examples of each outcome, and how it transfers to Sleep-EDF nights |
 | `04_temazepam_multiverse` | The temazepam question on all 44 telemetry nights: reproducing the pilot's counts and 10-of-10 increases, counts versus densities, per-subject changes, every variant's effect (geometric mean ratio and GEE rate ratio), the specification curve over 304 analyses and what drives its spread, artifact rejection, how the detected spindles change, the spectral changes temazepam causes and whether each detector's effect follows them, agreement between detectors and the pilot's 10 subjects against all 22 |
 | `05_cassette_reliability` | The drug-free cassette nights: who was recorded, the decline of spindle density with age as a positive control, how much the size of that decline depends on the detector, night-to-night reliability (ICC, Bland-Altman, smallest detectable change), and how each detector's temazepam effect and its spread across subjects compare with that noise, also among people of the telemetry subjects' ages |
+| `06_vision` | Judging the same candidates from the trace as an image: rendered examples, a pretrained and a random-init ResNet-18 against a 1D CNN and the feature filter, every model against expert 1 next to expert 2, paired bootstrap and McNemar, decisions under changed display gain and window length, checks of rendering resolution, layout and µV scale, and Grad-CAM |
 
 ## Report
 
