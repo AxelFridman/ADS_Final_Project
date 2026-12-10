@@ -1,0 +1,221 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{microtype}
+
+\newcommand{\uV}{\,\textmu V}
+\newcommand{\fig}[1]{Fig.~\ref{#1}}
+\setlength{\parskip}{0.35em}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlength{\bibsep}{2pt plus 1pt}
+
+\title{How much does the detector decide?\\[0.3em]
+\large Sleep spindles under simulation, expert scoring, a learned filter and temazepam}
+\author{Omer Aharonovich \and Abdulhamit G\"ok\c{c}e \and Axel Fridman\\[0.4em]
+\small Advanced Topics in Data Science, Bar-Ilan University}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+
+\section{Introduction}
+
+Sleep spindles are 11--16\,Hz bursts of thalamocortical activity, 0.5--2\,s long, that mark N2 sleep and are studied as markers of memory consolidation, ageing and drug action. Because a night holds hundreds of them, nobody scores them by hand at scale: studies run an automatic detector and report spindle \emph{density} (spindles per minute). Detectors, however, are not interchangeable. Each defines a spindle by its own band, feature and threshold, and Warby et al.\ \citep{warby2014} found that six published detectors agreed with an expert consensus at F1 of only 0.21--0.52 and with one another at 0.32.
+
+This project started from a pilot on the first 10 subjects of the Sleep-EDF temazepam study. An RMS detector found about 29{,}700 spindles and YASA about 21{,}100; both reported more spindles on temazepam than on placebo in 10 of 10 subjects. Keeping only the RMS spindles that A7 also detected left an increase in 7 of 10, which was not significant. If a pharmacological conclusion changes with the detector, the detector is part of the result. We ask four questions:
+\begin{enumerate}
+\item \textbf{Simulation.} With spindles we insert ourselves, how many does each detector find, what does it mistake for spindles, and which changes to the EEG that add no spindle still change its count?
+\item \textbf{Experts.} How close is each detector to human experts on the DREAMS spindle database when scored the way Warby et al.\ scored detectors?
+\item \textbf{Filtering.} Can a small classifier remove false detections and beat every detector and voting rule against the experts?
+\item \textbf{Pharmacology.} Does the temazepam effect on spindle density survive every defensible analysis choice on all 22 subjects, and how large is it against the night-to-night noise of drug-free nights?
+\end{enumerate}
+
+\section{Data}
+
+\paragraph{DREAMS spindles \citep{devuyst2011}.} Eight 30-minute excerpts from patients with insomnia, restless legs or apnoea, recorded at C3-A1 or Cz-A1 at 50--200\,Hz (resampled to 100\,Hz). Expert~1 scored the first ${\sim}1000$\,s of all eight excerpts with real durations; expert~2 scored excerpts 1--6 over the full 30 minutes with fixed 1\,s marks. The data are used under CC BY-NC-ND 3.0 and are not redistributed.
+
+\paragraph{Sleep-EDF telemetry \citep{kemp2000,goldberger2000}.} 22 subjects, each recorded on a placebo night and a temazepam night in hospital (44 nights): Fpz-Cz and Pz-Oz at 100\,Hz, hypnograms scored by technicians with Rechtschaffen--Kales rules in 30\,s epochs (stages 3 and 4 merged into N3). Nights are cropped from lights off.
+
+\paragraph{Sleep-EDF cassette \citep{mourtazaev1995,kemp2000}.} 153 drug-free home nights from 78 healthy adults aged 25--101 (median 57), two consecutive nights for 75 of them, with the same channels and scoring. A night is cropped from lights off to 30 minutes after the last sleep epoch.
+
+\paragraph{Simulated EEG.} Ten-minute N2 nights at 100\,Hz with a $1/f^{2.5}$ background (20\uV{} RMS) and 3.5\uV{} of 11--16\,Hz noise, into which Hann-enveloped spindles are inserted at 2.3 per minute (half-amplitude width median 0.75\,s, 13.3\,$\pm$\,1\,Hz, 27\,$\pm$\,11\uV{} peak to peak; parameters from Warby's gold standard). Confounders can be added: alpha bursts (8.5--11.5\,Hz, 30\uV), broadband muscle bursts above 20\,Hz and K-complexes (${\sim}100$\uV).
+
+\section{Methods}
+
+\subsection{Detectors and variants}
+
+Four detector families were implemented behind one interface, \texttt{detect(signal, sf, mask)}, with statistics computed on the analysis stages only (Table~\ref{tab:detectors}). YASA runs through its official package \citep{vallat2021}; RMS \citep{moelle2002}, the dual threshold \citep{andrillon2011,nir2011} and A7 \citep{lacourse2019} were re-implemented from their published code and tested on synthetic spindles and against the A7 reference example. Where a paper admits two readings, both became variants: Mölle's threshold is ``mean\,+\,1.5\,SD of the RMS'' for Wonambi and the pilot but ``1.5\,SD of the filtered signal'' for Warby. Each primary detector also ran with its thresholds scaled by 0.8 and 1.2. Three combinations complete the set: Warby's consensus rule over the four primary detectors ($T=0.5$), RMS events confirmed by an overlapping A7 detection (the pilot's ``A7-confirmed RMS''), and the learned filter (Section~\ref{sec:filter}). In total 19 variants.
+
+\begin{table}[H]
+\centering\small
+\caption{Primary detectors as run here.}
+\label{tab:detectors}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Detector & Band & Feature & Rule \\
+\midrule
+RMS (pilot) & 11--16\,Hz & 0.2\,s moving RMS, smoothed & above mean + 1.5\,SD of the RMS; 0.5--2\,s \\
+Dual threshold (pilot) & 11--16\,Hz & Hilbert envelope & detect at mean + 3\,SD, edges at + 0.5\,SD; 0.5--2\,s \\
+YASA 0.7 & 12--15\,Hz, 1--30\,Hz & relative power, correlation, RMS & all three: rel.\ power $\geq 0.2$, corr.\ $\geq 0.65$, RMS $\geq$ mean + 1.5 trimmed SD; 0.5--2\,s; N1--N3 statistics \\
+A7 & 11--16\,Hz, 4.5--30\,Hz & abs.\ and rel.\ sigma power, sigma covariance and correlation & 1.25, 1.6, 1.3, 0.69, with relative power and covariance z-scored against a 30\,s N2 baseline; 0.3--2.5\,s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Matching and metrics}
+
+Detections were scored by event against a gold standard following Warby et al.: a detection and a gold spindle match when their intersection over union exceeds 0.2, pairs are matched one to one in order of decreasing overlap, and precision, recall and F1 follow from the matched, unmatched-gold and unmatched-detection counts, pooled over recordings. On DREAMS the gold standard is the union of the two experts (Warby's group rule at $T=0.25$ with two raters) inside the window both could score, restricted to N2 and N3; expert~2 scored against expert~1 gives the human ceiling. Thresholds were tuned only leave-one-excerpt-out.
+
+\subsection{The learned filter}\label{sec:filter}
+
+Candidates are the union of the four primary detectors' events, merged where they overlap, each labelled by the detectors that proposed it. Every candidate carries scale-free signal features (duration, frequency, oscillation count, symmetry, the sigma-to-background ratio, relative band powers, A7's four features) and its votes. Logistic regression, random forests and gradient boosting, each with balanced class weights, were compared leave-one-excerpt-out, with the probability threshold chosen inside the training excerpts by an inner group cross-validation. The deployed model is the logistic filter at threshold 0.15; it was applied to the Sleep-EDF nights without retraining.
+
+\subsection{Simulation experiments}
+
+The accuracy benchmark crosses six spindle amplitudes (10--45\uV) with five confounder settings, three nights each. Virtual crossover trials simulate 22 subjects with their own spindle density, amplitude and background level and two 5-minute N2 nights each; the drug night has no change, spindle density $+25\%$, spindle amplitude $+25\%$, 3\uV{} of added 16--30\,Hz noise or 2\uV{} of added 11--16\,Hz noise. Each design was replicated 50 times and every detector's density change tested with the Wilcoxon signed-rank test. Finally, background counterfactuals insert exactly the same spindles into backgrounds that differ in one spectral property at a time (total power, aperiodic exponent, sigma power), over a range that includes the median change temazepam produced on Fpz-Cz, and then in all three at once.
+
+\subsection{Temazepam analysis}
+
+The outcome is spindle density per minute of N2 (or of all NREM) per night. For each specification, per-subject placebo and temazepam densities were compared with the exact Wilcoxon signed-rank test, the sign test and a sign-flip permutation test; the effect is the geometric mean ratio (GMR) with a $t$ interval on log ratios, alongside the Hodges--Lehmann shift with bootstrap intervals. A Poisson generalised estimating equation \citep{liang1986} on counts with log minutes as offset gives the rate ratio. Its working correlation is exchangeable, falling back to independence when the exchangeable fit does not converge or estimates a correlation of magnitude one or more (9 of the 304 specifications below); its robust (sandwich) standard errors remain consistent under either working correlation. The pilot subjects are the first 10 subjects with both nights.
+
+Some nights carry high-amplitude artefacts inside sleep, which either become detections or inflate a night-level threshold. Every night was therefore processed twice: with every epoch, and with epochs rejected (relabelled as unscored) when their log standard deviation lies more than 4 scaled median absolute deviations from the median sleep epoch of the night or a sample exceeds 500\uV.
+
+The multiverse \citep{steegen2016,simonsohn2020} crosses detector variant (19), channel (2), stage set (N2 or NREM), artefact handling (2) and subjects (the pilot's 10 or all 22): 304 specifications of the same 44 nights. The share of the variance of the estimated effect explained by each choice comes from the type~II sums of squares of a main-effects linear model.
+
+\subsection{Night-to-night reliability and the age control}
+
+On the cassette nights, the 11 variants without threshold scaling ran on Fpz-Cz with artefact rejection. For people with two nights, reliability of N2 density is the consistency intraclass correlation ICC(3,1) with its $F$-based interval and the absolute-agreement ICC(2,1) \citep{shrout1979}; Bland--Altman limits of agreement \citep{bland1986} are computed on log ratios, and the smallest detectable change of one person is $\exp(1.96\,s) - 1$, where $s$ is the standard deviation of the log ratio between nights. The age trend is the slope of log mean density on age, adjusted for sex, expressed as a percentage change per decade; spindle density is known to fall with age \citep{crowley2002,purcell2017}, which makes it a positive control that needs no expert.
+
+\subsection{Software}
+
+All analyses live in the \texttt{spindlebench} Python package (tests, continuous integration with linting and unit tests on synthetic data) with a command-line interface that downloads the data and runs each pipeline, caching every table. Notebooks 00--05 build the figures in this report from those tables.
+
+\input{sections/results}
+
+\input{sections/discussion}
+
+\bibliographystyle{unsrtnat}
+\begin{thebibliography}{99}\small
+
+\bibitem[Warby et~al.(2014)]{warby2014}
+S.~C. Warby, S.~L. Wendt, P.~Welinder, et~al.
+\newblock Sleep-spindle detection: crowdsourcing and evaluating performance of experts, non-experts and automated methods.
+\newblock \emph{Nature Methods}, 11(4):385--392, 2014.
+
+\bibitem[Devuyst et~al.(2011)]{devuyst2011}
+S.~Devuyst, T.~Dutoit, P.~Stenuit, M.~Kerkhofs.
+\newblock Automatic sleep spindles detection: overview and development of a standard proposal assessment method.
+\newblock In \emph{Proc.\ IEEE EMBC}, 1713--1716, 2011.
+
+\bibitem[Kemp et~al.(2000)]{kemp2000}
+B.~Kemp, A.~H. Zwinderman, B.~Tuk, H.~A.~C. Kamphuisen, J.~J.~L. Obery\'e.
+\newblock Analysis of a sleep-dependent neuronal feedback loop: the slow-wave microcontinuity of the EEG.
+\newblock \emph{IEEE Transactions on Biomedical Engineering}, 47(9):1185--1194, 2000.
+
+\bibitem[Goldberger et~al.(2000)]{goldberger2000}
+A.~L. Goldberger, L.~A.~N. Amaral, L.~Glass, et~al.
+\newblock PhysioBank, PhysioToolkit, and PhysioNet: components of a new research resource for complex physiologic signals.
+\newblock \emph{Circulation}, 101(23):e215--e220, 2000.
+
+\bibitem[Mourtazaev et~al.(1995)]{mourtazaev1995}
+M.~S. Mourtazaev, B.~Kemp, A.~H. Zwinderman, H.~A.~C. Kamphuisen.
+\newblock Age and gender affect different characteristics of slow waves in the sleep EEG.
+\newblock \emph{Sleep}, 18(7):557--564, 1995.
+
+\bibitem[M\"olle et~al.(2002)]{moelle2002}
+M.~M\"olle, L.~Marshall, S.~Gais, J.~Born.
+\newblock Grouping of spindle activity during slow oscillations in human non-rapid eye movement sleep.
+\newblock \emph{Journal of Neuroscience}, 22(24):10941--10947, 2002.
+
+\bibitem[Andrillon et~al.(2011)]{andrillon2011}
+T.~Andrillon, Y.~Nir, R.~J. Staba, et~al.
+\newblock Sleep spindles in humans: insights from intracranial EEG and unit recordings.
+\newblock \emph{Journal of Neuroscience}, 31(49):17821--17834, 2011.
+
+\bibitem[Nir et~al.(2011)]{nir2011}
+Y.~Nir, R.~J. Staba, T.~Andrillon, et~al.
+\newblock Regional slow waves and spindles in human sleep.
+\newblock \emph{Neuron}, 70(1):153--169, 2011.
+
+\bibitem[Lacourse et~al.(2019)]{lacourse2019}
+K.~Lacourse, J.~Delfrate, J.~Beaudry, P.~Peppard, S.~C. Warby.
+\newblock A sleep spindle detection algorithm that emulates human expert spindle scoring.
+\newblock \emph{Journal of Neuroscience Methods}, 316:3--11, 2019.
+
+\bibitem[Vallat and Walker(2021)]{vallat2021}
+R.~Vallat, M.~P. Walker.
+\newblock An open-source, high-performance tool for automated sleep staging.
+\newblock \emph{eLife}, 10:e70092, 2021.
+
+\bibitem[Liang and Zeger(1986)]{liang1986}
+K.-Y. Liang, S.~L. Zeger.
+\newblock Longitudinal data analysis using generalized linear models.
+\newblock \emph{Biometrika}, 73(1):13--22, 1986.
+
+\bibitem[Steegen et~al.(2016)]{steegen2016}
+S.~Steegen, F.~Tuerlinckx, A.~Gelman, W.~Vanpaemel.
+\newblock Increasing transparency through a multiverse analysis.
+\newblock \emph{Perspectives on Psychological Science}, 11(5):702--712, 2016.
+
+\bibitem[Simonsohn et~al.(2020)]{simonsohn2020}
+U.~Simonsohn, J.~P. Simmons, L.~D. Nelson.
+\newblock Specification curve analysis.
+\newblock \emph{Nature Human Behaviour}, 4:1208--1214, 2020.
+
+\bibitem[Shrout and Fleiss(1979)]{shrout1979}
+P.~E. Shrout, J.~L. Fleiss.
+\newblock Intraclass correlations: uses in assessing rater reliability.
+\newblock \emph{Psychological Bulletin}, 86(2):420--428, 1979.
+
+\bibitem[Bland and Altman(1986)]{bland1986}
+J.~M. Bland, D.~G. Altman.
+\newblock Statistical methods for assessing agreement between two methods of clinical measurement.
+\newblock \emph{The Lancet}, 327(8476):307--310, 1986.
+
+\bibitem[Crowley et~al.(2002)]{crowley2002}
+K.~Crowley, J.~Trinder, Y.~Kim, M.~Carrington, I.~M. Colrain.
+\newblock The effects of normal aging on sleep spindle and K-complex production.
+\newblock \emph{Clinical Neurophysiology}, 113(10):1615--1622, 2002.
+
+\bibitem[Purcell et~al.(2017)]{purcell2017}
+S.~M. Purcell, D.~S. Manoach, C.~Demanuele, et~al.
+\newblock Characterizing sleep spindles in 11,630 individuals from the National Sleep Research Resource.
+\newblock \emph{Nature Communications}, 8:15930, 2017.
+
+\bibitem[Borb\'ely et~al.(1985)]{borbely1985}
+A.~A. Borb\'ely, P.~Mattmann, M.~Loepfe, I.~Strauch, D.~Lehmann.
+\newblock Effect of benzodiazepine hypnotics on all-night sleep EEG spectra.
+\newblock \emph{Human Neurobiology}, 4(3):189--194, 1985.
+
+\bibitem[Aeschbach et~al.(1994)]{aeschbach1994}
+D.~Aeschbach, D.-J. Dijk, L.~Trachsel, D.~P. Brunner, A.~A. Borb\'ely.
+\newblock Dynamics of slow-wave activity and spindle frequency activity in the human sleep EEG: effect of midazolam and zopiclone.
+\newblock \emph{Neuropsychopharmacology}, 11(4):237--244, 1994.
+
+\bibitem[Plante et~al.(2015)]{plante2015}
+D.~T. Plante, M.~R. Goldstein, J.~D. Cook, et~al.
+\newblock Effects of oral temazepam on sleep spindles during non-rapid eye movement sleep: a high-density EEG investigation.
+\newblock \emph{European Neuropsychopharmacology}, 25(10):1600--1610, 2015.
+
+\end{thebibliography}
+\end{document}

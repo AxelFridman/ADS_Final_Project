@@ -86,8 +86,17 @@ re-running them.
 | `04_temazepam_multiverse` | The temazepam question on all 44 telemetry nights: reproducing the pilot's counts and 10-of-10 increases, counts versus densities, per-subject changes, every variant's effect (geometric mean ratio and GEE rate ratio), the specification curve over 304 analyses and what drives its spread, artifact rejection, how the detected spindles change, the spectral changes temazepam causes and whether each detector's effect follows them, agreement between detectors and the pilot's 10 subjects against all 22 |
 | `05_cassette_reliability` | The drug-free cassette nights: who was recorded, the decline of spindle density with age as a positive control, how much the size of that decline depends on the detector, night-to-night reliability (ICC, Bland-Altman, smallest detectable change), and how each detector's temazepam effect and its spread across subjects compare with that noise, also among people of the telemetry subjects' ages |
 
+## Report
+
+The written report is the LaTeX project in `report/`: `main.tex`, one file per section in
+`report/sections/` and the figures in `report/figures/`. Build it inside `report/` with
+`latexmk -pdf main.tex` (or `pdflatex main.tex` twice). CI compiles it whenever `report/`
+changes and attaches the PDF to the run; [report/README.md](report/README.md) lists the
+notebook chart behind every figure.
+
 ## Contributing
 
 `main` holds released work and `develop` collects finished features. Branch from `develop`
 (`feat/...`, `fix/...`, `docs/...`), open a pull request back into `develop`, and merge it once
-CI (ruff and pytest) passes. `develop` reaches `main` through a release pull request.
+CI passes (ruff and pytest, plus the LaTeX build when `report/` changes). `develop` reaches
+`main` through a release pull request.

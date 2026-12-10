@@ -1,0 +1,30 @@
+\subsection{Drug-free nights: every detector sees the age decline, at its own size}\label{sec:cassette}
+
+The cassette study adds 153 drug-free nights of 78 people aged 25 to 101 (median 57; 41 women). 75 people have two nights. Artefact rejection removed no N2 epoch on 140 nights and more than 5\% of N2 on only two.
+
+\paragraph{The age control.} All 11 variants find fewer spindles in older people, each with a 95\% CI below zero (\fig{fig:cas-age}). How many fewer depends on the detector by a factor of five. The RMS and dual-threshold rules, whose thresholds follow each night's own amplitude, find $-7\%$ to $-11\%$ per decade. YASA and the A7 variants find $-33\%$ to $-37\%$, and the learned filter $-19\%$. The oldest nights show why. On eight nights of people aged 88 to 101, A7 finds no spindle and YASA at most 44, while RMS still reports between 60 and 667. Across people, the middle 90\% of mean densities spans a factor of 2.4 for RMS and 1.9 for the dual threshold, but 92 for YASA and about 1000 for A7. A threshold set relative to the night's own amplitude marks a comparable share of every night as spindles, whether the night holds many or almost none.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/cas_age.png}
+\caption{Change in N2 spindle density per decade of age on the cassette nights: slope of the log of each person's mean density on age, adjusted for sex, with its 95\% CI (78 people, Fpz-Cz, artefact epochs rejected).}
+\label{fig:cas-age}
+\end{figure}
+
+\paragraph{Two nights of the same person.} People keep their rank from one drug-free night to the next. ICC(3,1) runs from 0.79 (0.69--0.86) for the pilot's dual threshold to 0.95 (0.92--0.97) for YASA; RMS and A7 both reach 0.88. ICC(2,1) is within 0.01 of ICC(3,1) for every variant, and no variant changes significantly from the first night to the second ($-3\%$ to $+23\%$, all $p \geq 0.19$). On the ratio scale, however, single nights move a long way (\fig{fig:cas-ba}). The 95\% limits of agreement are $-28\%$ to $+36\%$ for the dual threshold and $-31\%$ to $+42\%$ for RMS. They widen to $-67\%$ to $+225\%$ for YASA and $-86\%$ to $+1001\%$ for A7, whose nights with almost no detections dominate the ratio. One person's smallest detectable change ranges from 29\% (RMS as Warby read it) to 795\% (A7).
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/cas_bland_altman.png}
+\caption{Bland--Altman plots on the ratio scale: second night against first, by the geometric mean density of the two nights (75 people). Solid line: geometric mean ratio; dashed: 95\% limits of agreement.}
+\label{fig:cas-ba}
+\end{figure}
+
+\paragraph{The temazepam effect against this noise.} The temazepam change exceeds one person's smallest detectable change in at most 3 of the 22 telemetry subjects (YASA), and in none or one for every other variant (\fig{fig:cas-noise}). More telling, every variant varies less between a subject's placebo and temazepam nights than between two drug-free nights of the same person. For RMS the standard deviation of the log ratio is 0.10 against 0.18, for YASA 0.42 against 0.58, and for A7 0.54 against 1.12. Restricting the cassette to people aged 25 to 79 (59 people, no older than the oldest telemetry subject) or 25 to 60 (40 people) narrows the drug-free spread but does not close the gap for any variant. Taken at face value, the per-subject changes on temazepam therefore contain no individual differences in response beyond night-to-night noise.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/cas_noise.png}
+\caption{Left: the temazepam group effect on N2 density (geometric mean ratio, 22 subjects, Fpz-Cz, artefact epochs rejected) inside the smallest change one person's density must show to exceed night-to-night noise. Right: standard deviation of the per-person log ratio between two drug-free cassette nights (open) and between the placebo and temazepam nights (filled).}
+\label{fig:cas-noise}
+\end{figure}
