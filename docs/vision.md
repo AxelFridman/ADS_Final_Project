@@ -2,6 +2,35 @@
 
 Status: accepted · Scope: computer-vision extension · Audience: the team and course staff
 
+## Results in short
+
+Added after the runs. The sections below are the design as accepted; the details of each result
+are in [notebooks/06_vision.ipynb](../notebooks/06_vision.ipynb) and under [Decisions](#decisions).
+
+**A picture of the candidate did not help.** The image model stays below the feature filter. Its
+edge over a 1D network comes mostly from ImageNet pretraining, and its decisions depend on how the
+trace is drawn.
+
+| Model (same 428 candidates, leave-one-excerpt-out) | F1 vs expert union | F1 vs expert 1, excerpts 1–6 |
+|---|---|---|
+| Feature filter without votes | 0.789 | 0.778 |
+| Feature filter (repo, with votes) | 0.778 | 0.758 |
+| Image: frozen ImageNet ResNet-18 + logistic | 0.757 | 0.743 |
+| Image: the same with random weights (3 seeds) | 0.719 | 0.705 |
+| 1D CNN trained from scratch (3 seeds) | 0.708 | 0.688 |
+| Expert 2 | — | 0.702 |
+
+- **Image against the filter:** ΔF1 −0.032 (95 % CI −0.069 to 0.006), McNemar p = 0.002.
+- **Image against 1D:** +0.030 to +0.067 over the three seeds, every CI including 0.
+- **Experts:** only the last column is comparable with expert 2. On it the models are comparable to
+  a second expert.
+- **Display:** at double gain 61 % of the image model's decisions flip (1D network 36–42 %), and
+  with 10 s in the same image it rejects almost everything.
+- **Other renderings** (448 px, colour channels, 3 s crop, tighter µV scale, one image per trace):
+  none beats the 5 s, ±100 / ±40 µV display or the filter (decisions 17–19).
+- **Limit:** the network was never trained on EEG, since fine-tuning was out of reach on CPU. The
+  result does not rule out a trained image model.
+
 ## 1. Question
 
 Experts score spindles by looking at a plotted trace at a fixed display scale. Does a model that
