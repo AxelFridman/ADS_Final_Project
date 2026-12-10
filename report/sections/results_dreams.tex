@@ -1,0 +1,25 @@
+\subsection{Against the experts: one detector reaches the human ceiling, YASA finds a quarter of the spindles}\label{sec:dreams}
+
+Inside the window both experts could score, the union gold standard holds 355 spindles in N2 and N3 across the eight excerpts. Scored against expert~1 on the six excerpts both of them scored, expert~2 reaches F1 0.70 (precision 0.81, recall 0.62). This is the ceiling a detector can be expected to reach against human scorers (\fig{fig:dreams}).
+
+Of the four primary detectors only A7 reaches it (F1 0.70; precision 0.84, recall 0.59). The pilot's RMS and dual-threshold detectors sit at 0.59 and 0.62 with precision near 0.7. YASA scores 0.39: it is almost always right when it reports a spindle (precision 0.96) but reports 91 spindles where the experts marked 355. The two rules that combine detectors behave like YASA. Requiring an A7 detection to confirm an RMS spindle raises precision to 0.96 and cuts recall to 0.36, and Warby's consensus of the four detectors does the same (precision 0.95, recall 0.35). The pilot's ``A7-confirmed RMS'' therefore counted about one expert spindle in three. Only the detector distributed with DREAMS (F1 0.73) and the learned filter (0.78) score above the experts' agreement with each other.
+
+Scaling a threshold by 20\% moves a detector farther than the gap between detectors. With its thresholds at 0.8 times the default, A7 finds 91\% of the expert spindles at precision 0.51; at 1.2 times it finds 17\%. Thresholds tuned on seven excerpts and tested on the eighth raise YASA's mean F1 per excerpt from 0.40 to 0.57, always by lowering its thresholds (to 0.5--0.7 times the default). They change RMS, the dual threshold and A7 by at most 0.03. The published defaults are therefore near the best each detector can do on these data, except for YASA, which is tuned for far fewer detections than these experts mark.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/dreams_leaderboard.png}
+\caption{By-event F1 (IoU\,$>$\,0.2) of all 19 variants, the detector distributed with DREAMS and expert~2 against the union of both experts, pooled over the eight excerpts (expert~2: excerpts 1--6, against expert~1). The dashed line is the experts' agreement with each other. Labels give precision (P) and recall (R).}
+\label{fig:dreams}
+\end{figure}
+
+Detection depends on amplitude more than on anything else (\fig{fig:dreams-amplitude}). Among the smallest fifth of expert spindles (about 23\uV{} peak to peak in 11--16\,Hz), RMS and the dual threshold find fewer than 6\% and A7 finds 41\%. Among the largest fifth (about 49\uV) RMS and the dual threshold find more than 90\%. YASA never finds more than 37\% in any amplitude bin. A detector that keys on amplitude will thus report more spindles whenever spindles grow larger, even if their number does not change; Section~\ref{sec:simulation} tests this directly.
+
+The detectors also differ in where they place a spindle. Matched detections are shorter than the experts' union by 0.25\,s for RMS and YASA, 0.09\,s for the dual threshold and 0.02\,s for A7, mostly because they start later. Per excerpt, the order of RMS, the dual threshold and A7 changes (the dual threshold leads on excerpts 4--6), while YASA is last of the four on seven of the eight. The largest gap is on excerpt~7, which has the fewest spindles (1.1 per minute): RMS and the dual threshold fall to F1 0.36 and 0.39 while A7 keeps 0.72.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/dreams_recall_amplitude.png}
+\caption{Recall on DREAMS by the amplitude, frequency and duration of the expert spindle (bins of equal counts). Expert~2's marks have a fixed length of 1\,s, which produces the jump in the duration panel.}
+\label{fig:dreams-amplitude}
+\end{figure}

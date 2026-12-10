@@ -1,0 +1,24 @@
+\subsection{A learned filter beats every detector and voting rule}\label{sec:filter-results}
+
+The union of the four primary detectors proposes 428 candidates on DREAMS, and 286 of them match an expert spindle. No filter can therefore exceed recall 0.81, and keeping every candidate gives precision 0.67 (\fig{fig:filter}, top). Votes alone separate the candidates only partly. When all four detectors agree (57 candidates), 98\% of the candidates are expert spindles. The most common pattern, RMS and the dual threshold without YASA or A7 (99 candidates), is right only 44\% of the time, and a candidate proposed by the dual threshold alone only 34\% (56 candidates).
+
+Out of fold, the logistic filter keeps 334 candidates and reaches F1 0.78 (precision 0.80, recall 0.755). That is above every single detector, every voting rule (the best, at least one detector, reaches 0.73) and the experts' agreement with each other (\fig{fig:filter}, bottom). All nine combinations of model (logistic regression, random forest, gradient boosting) and feature set (scale-free signal features alone, with votes, or with the microvolt features added) fall between 0.78 and 0.80, while models given only the votes reach 0.72.
+
+The information is in the signal, not in the votes. On its own, A7's relative sigma power separates expert spindles from false candidates with AUC 0.88, A7's sigma correlation with 0.85 and the relative 11--16\,Hz power with 0.82; these three carry the largest coefficients and permutation importances. The filter is the best variant on six of the eight excerpts. It loses to A7 on excerpt~7, where 37 of the 52 candidates are false, and narrowly to A7 at 0.8 times its thresholds on excerpt~6. More training data barely helps: the mean held-out F1 is 0.74 with two training excerpts and 0.74--0.76 with three to seven. The filter is limited by what its features can separate rather than by the size of the training set.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/filter_candidates.png}\\[0.6em]
+\includegraphics[width=0.74\textwidth]{figures/filter_pr.png}
+\caption{Top: the union of the four primary detectors on each DREAMS excerpt; expert spindles that no detector proposed are drawn below zero. Bottom: out-of-fold precision and recall of the three filters at every probability threshold and at the threshold tuned inside the training excerpts, against the single detectors and the rules requiring $k$ of 4 detectors. Grey curves are lines of equal F1.}
+\label{fig:filter}
+\end{figure}
+
+Applied without retraining to Sleep-EDF, the filter meets candidates that carry more sigma power than those of DREAMS: the median relative sigma power is 0.36 against 0.21, and a classifier tells the two sets apart with AUC 0.77. It keeps 91\% of the Sleep-EDF candidates, against 78\% on DREAMS (\fig{fig:filter-shift}). On the telemetry nights it therefore behaves almost like the union of the four detectors, and its temazepam result in Section~\ref{sec:temazepam} should be read as that of a liberal ensemble, not of a validated stand-in for the experts.
+
+\begin{figure}[!tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/filter_domain_shift.png}
+\caption{Distributions of candidate features on DREAMS (grey) and on the Sleep-EDF telemetry nights (outline), and the filter's predicted probability with its threshold (dashed).}
+\label{fig:filter-shift}
+\end{figure}
