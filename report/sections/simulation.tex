@@ -1,0 +1,16 @@
+\section{A test where we knew the answer}
+
+Real sleep has no answer key; the experts are the closest thing to one, and they only agree with each other at 0.70. So we built sleep ourselves: a background shaped like real N2, with spindles inserted at times, sizes and numbers of our choosing. Then we ran a fake clinical trial, 22 simulated people with two nights each and one night ``treated'', repeated 50 times per treatment.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.87\textwidth]{figures/simulation_truth.png}
+\caption{Three simulated experiments. The black line is what we actually did to the sleep; the dots are what each detector reported, as the median change over 50 repeats of a 22-person crossover trial.}
+\label{fig:sim}
+\end{figure}
+
+\fig{fig:sim} shows three of them. When we really did add 25\% more spindles, nobody reported the full change, and A7 reported nothing at all. Counting the spindles we had inserted, a Wilcoxon test called the change significant in 76\% of trials; counting RMS detections it did so in 36\%, and counting A7 detections in 4\%. An effect of a size that papers do report is close to invisible to some of these programs.
+
+The second row is the one we find alarming. We kept the same number of spindles and made each 25\% taller. Nothing happened to the count, and yet RMS reported 16\% more spindles, the dual threshold 12\% and A7 11\%. A change in size comes out as a change in number.
+
+The third row is worse. Here we never touched the spindles; we only made the background noisier in the same 11--16\,Hz band, the way a drug or a different electrode might. YASA reported more than twice as many spindles, and the test called it significant in all 50 trials out of 50, while A7 lost nine spindles in ten and RMS a fifth. Same recording, same spindles, answers pointing in opposite directions.
