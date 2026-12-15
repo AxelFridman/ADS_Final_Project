@@ -1,0 +1,31 @@
+\section{Teaching a small model to clean up}
+
+Each detector is wrong in its own way, so the obvious move is to let all four talk and then decide. We ran them on the DREAMS recordings and merged every group of overlapping proposals into one candidate, leaving 428 candidates: the experts had marked 286 of them and ignored the other 142. That turns the problem into a yes-or-no question about each candidate, which a small model can learn.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0pt]
+\tikzstyle{box}=[draw=black!35, rounded corners=2pt, align=center, inner sep=4pt, minimum height=1.05cm, fill=black!2]
+\node[box, text width=2.0cm] (a) {four detectors\\\footnotesize each proposes events};
+\node[box, text width=2.2cm, right=0.45cm of a] (b) {merge overlaps\\\footnotesize 428 candidates};
+\node[box, text width=2.3cm, right=0.45cm of b] (c) {18 numbers\\\footnotesize shape, power, votes};
+\node[box, text width=2.3cm, right=0.45cm of c] (d) {logistic regression\\\footnotesize $p=\sigma(w\cdot x+b)$};
+\node[box, text width=2.2cm, right=0.45cm of d] (e) {keep it if $p$ is above the cut-off};
+\foreach \i/\j in {a/b, b/c, c/d, d/e}{\draw[->, >=latex, black!55] (\i) -- (\j);}
+\end{tikzpicture}
+\caption{The filter. Nothing clever: the four detectors propose, and a linear model decides.}
+\label{fig:pipeline}
+\end{figure}
+
+The 18 numbers describe a candidate without caring how loud the recording is: how long it lasts, how fast it oscillates, how much of its power sits in the spindle band rather than the slower and faster ones, how it compares with the ten seconds around it, and which detectors voted for it. The model multiplies each by a weight, adds them up and squashes the total into a score between zero and one. We trained it leaving one recording out at a time, so no candidate was ever judged by a model that had seen it.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/filter_examples.png}
+\caption{Left: the candidate the filter was most sure about, and one it rejected outright. Right: the score it gave all 428 candidates, split by what the experts said about them.}
+\label{fig:filter}
+\end{figure}
+
+For something this simple it works well (\fig{fig:filter}). It keeps 94\% of the spindles the experts marked and throws away 54\% of everything else, an F1 of 0.78 --- better than the best single detector at 0.70, and better than the second expert. The right panel shows the limit too: plenty of things the experts ignored still score high, and they are mostly short bursts that look like small spindles.
+
+One of us tried the other obvious idea: a human scorer looks at a picture of the trace, so why not give that picture to a network that is good at pictures? Each candidate was drawn as a five-second image and passed through a ResNet-18 trained on ImageNet, following Fraiwan \citep{fraiwan2024}. It reached 0.76, below the 18 numbers, and it cared too much about the drawing: doubling the display gain, which changes nothing about the sleep, flipped 61\% of its decisions.

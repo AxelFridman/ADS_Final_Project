@@ -1,0 +1,18 @@
+\section{Does any of this change a real result?}
+
+The Sleep-EDF telemetry study \citep{kemp2000,goldberger2000} has 22 people who slept in hospital twice, once after a placebo and once after temazepam, a benzodiazepine sleeping pill. Drugs of this family raise activity in the spindle band \citep{plante2015}, so this is just the kind of study where somebody runs a detector and reports the rise.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.87\textwidth]{figures/tem_slopegraphs.png}
+\caption{Every subject's two nights, one line per person, for four detectors on the same 44 nights. Thick lines are the ten subjects of the pilot that started this project.}
+\label{fig:tem}
+\end{figure}
+
+\fig{fig:tem} is the whole study, run four times. YASA says the drug raises spindle density by 92\%, and all 22 people go up. RMS says 8\%, with 16 up. A7 says 16\% with 12 up, which a signed-rank test does not call significant ($p=0.41$). The dual threshold says the drug did nothing at all: $-0.3\%$, 11 people up and 11 down, a coin flip.
+
+So we repeated the comparison across every defensible combination of 19 detector settings, two channels, N2 alone or all of NREM, two ways of handling artefacts and two subject groups: 304 analyses of the same 44 nights \citep{steegen2016}. On one channel with all 22 subjects, the effect runs from $-16\%$ to $+159\%$ on the detector alone; over all 304 it runs from $-32\%$ to $+419\%$, and the detector explains 37\% of that spread, more than every other choice put together.
+
+The simulation already told us what is probably going on. On the drug nights the slow-wave power of N2 falls by 28\% and the power in the spindle band rises by 17\%, in nearly every subject. YASA's first question is what \emph{share} of the power sits in the spindle band, and that share rises by 55\%, so candidates pass a test that has nothing to do with there being more spindles. RMS and the dual threshold take their bar from the night they are measuring, so when the night gets stronger the bar rises with it and most of the difference cancels. The drug moved the background, and each program turned that into a count in its own way.
+
+Last, we checked the detectors on something nobody argues about: spindles get rarer with age \citep{purcell2017}. On 153 drug-free home nights from 78 people aged 25 to 101, all eleven settings agree on the direction but not the size, from $-7\%$ per decade for the dual threshold to $-35\%$ for A7. Ask how fast spindles disappear with age and your software picks the answer to within a factor of five.
