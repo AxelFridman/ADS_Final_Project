@@ -3,7 +3,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
 \usepackage{textcomp}
-\usepackage[margin=2.0cm]{geometry}
+\usepackage[margin=1.9cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -19,12 +19,12 @@
 
 \newcommand{\uV}{\,\textmu V}
 \newcommand{\fig}[1]{Fig.~\ref{#1}}
-\setlength{\parskip}{0.25em}
-\linespread{0.97}
-\renewcommand{\topfraction}{0.9}
-\renewcommand{\bottomfraction}{0.8}
-\renewcommand{\textfraction}{0.07}
-\renewcommand{\floatpagefraction}{0.75}
+\setlength{\parskip}{0.2em}
+\linespread{0.96}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.92}
 \setcounter{topnumber}{3}
 \setcounter{bottomnumber}{2}
 \setcounter{totalnumber}{5}
@@ -44,7 +44,7 @@
 
 While you sleep, your brain makes short bursts of fast waves. Each lasts about a second and looks like a spindle of wool, which is how they got the name. People count them because the count falls as you get older, rises after some sleeping pills, and seems to have something to do with how memories settle overnight.
 
-Nobody counts them by hand any more: one night holds several hundred, so everybody runs a program. We wanted to know how much of the answer comes from the sleeper and how much from the program. We ran four well-known detectors on the same recordings, compared them with human experts and with sleep we built ourselves (where we knew the true answer), trained a small model to clean up after them, and re-did a real sleeping-pill study four times, once per detector. The short version: the program decides more than we expected.
+Nobody counts them by hand any more: one night holds several hundred, so everybody runs a program. We wanted to know how much of the answer comes from the sleeper and how much from the program. We ran four well-known detectors on the same recordings, compared them with human experts and with simulated data, trained a model on top of all four that detects better than any of them alone, and re-did a real sleeping-pill study once per detector. The short version: the program decides more than we expected.
 
 \input{sections/spindle}
 \input{sections/detectors}
@@ -96,10 +96,15 @@ R.~Vallat, M.~P. Walker.
 \newblock An open-source, high-performance tool for automated sleep staging.
 \newblock \emph{eLife}, 10:e70092, 2021.
 
-\bibitem[Fraiwan(2024)]{fraiwan2024}
-M.~A. Fraiwan.
-\newblock Detection and location of EEG events using deep learning visual inspection.
-\newblock \emph{PLOS ONE}, 19(12):e0314461, 2024.
+\bibitem[Kaulen et~al.(2022)]{kaulen2022}
+L.~Kaulen, J.~Schwabedal, J.~Schneider, P.~Ritter, S.~Bialonski.
+\newblock Advanced sleep spindle identification with neural networks.
+\newblock \emph{Scientific Reports}, 12:7686, 2022.
+
+\bibitem[Tapia-Rivas et~al.(2024)]{tapia2024}
+N.~I. Tapia-Rivas, P.~A. Est\'evez, J.~A. Cortes-Briones.
+\newblock A robust deep learning detector for sleep spindles and K-complexes: towards population norms.
+\newblock \emph{Scientific Reports}, 14:263, 2024.
 
 \bibitem[Steegen et~al.(2016)]{steegen2016}
 S.~Steegen, F.~Tuerlinckx, A.~Gelman, W.~Vanpaemel.
