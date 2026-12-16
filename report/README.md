@@ -26,8 +26,8 @@ fails on LaTeX errors and on undefined references or citations, and attaches the
 
 ## Figures
 
-Five of the six figures are drawn by the scripts in `figures_src/`, which read the same cached
-results the notebooks write. To redraw them all:
+Every figure except the pipeline diagram is drawn by a script in `figures_src/`, which reads the
+same cached results the notebooks write. To redraw them all:
 
 ```bash
 PYTHONPATH=src python report/figures_src/make_figures.py
@@ -35,19 +35,23 @@ PYTHONPATH=src python report/figures_src/make_figures.py
 
 Pass one or more module names to redraw only those, for example `make_figures.py missed_small`.
 Each script writes straight into `figures/` at the size the report expects, so a redraw is a
-clean diff. The sixth figure is a chart exported unchanged from a notebook.
+clean diff.
 
 | Figure | Drawn by | Needs |
 |---|---|---|
 | `what_is_a_spindle.png` | `figures_src/what_is_a_spindle.py` | the DREAMS recordings |
 | `who_fired_where.png` | `figures_src/who_fired_where.py` | `results/dreams/events/` |
 | `missed_small.png` | `figures_src/missed_small.py` | `results/dreams/events/` |
-| `simulation_truth.png` | `figures_src/simulation_truth.py` | `results/simulation/operating_characteristics.csv` |
+| `simulation_truth.png` | `figures_src/simulation_truth.py` | `results/simulation/trials.csv` |
 | `filter_examples.png` | `figures_src/filter_examples.py` | `results/dreams/predictions.csv` |
-| `tem_slopegraphs.png` | 4th chart of `04_temazepam_multiverse` | exported from the notebook |
+| `temazepam_nights.png` | `figures_src/temazepam_nights.py` | `results/sleep-edf/nights.csv` |
 
-The remaining figure, the pipeline diagram in section 4, is drawn in TikZ inside
-`sections/filter.tex`.
+The pipeline diagram in section 4 is drawn in TikZ inside `sections/filter.tex`.
+
+Figures are drawn at the width of the report's text block and included with `width=\textwidth`,
+so they are never scaled and their tick labels keep the size they were given. That size comes
+from `apply_style("report")` in `spindlebench.viz.style`, which matches the body text. Do not
+include a report figure at a fraction of `\textwidth`: it shrinks the labels.
 
 Charts that earlier drafts used are not kept here; every one of them is a chart in one of the
 notebooks, so export it again rather than restoring a PNG.
