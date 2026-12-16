@@ -1,68 +1,93 @@
-"""Figure 4: what each detector reports in three simulations where the true change is known."""
+"""Figure 4: what each detector reports in three simulations where we know what we changed."""
 
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
-from _common import DETECTORS, LABELS, save
+from _common import DETECTORS, LABELS, NOTE, WIDTH, save
 
 from spindlebench.paths import results_dir
-from spindlebench.viz.style import INK, INK_SECONDARY, apply_style, detector_color
+from spindlebench.viz.style import INK, INK_MUTED, INK_SECONDARY, apply_style, detector_color
 
 NAME = "simulation_truth.png"
 SCENARIOS = [
-    ("density +25%", "We put in 25% more spindles"),
-    ("amplitude +25%", "Same spindles, 25% taller"),
-    ("sigma background", "Same spindles, noisier background"),
+    ("density +25%", "we inserted 25% more spindles"),
+    ("amplitude +25%", "same spindles, 25% taller"),
+    ("sigma background", "same spindles, noisier background"),
 ]
+ROWS = ("truth", *DETECTORS)
+ROW_LABELS = {"truth": "counting what we put in", **LABELS}
+BAND = (10, 90)
 
 
 def build():
-    apply_style("paper")
-    oc = pd.read_csv(results_dir() / "simulation" / "operating_characteristics.csv")
+    apply_style("report")
+    trials = pd.read_csv(results_dir() / "simulation" / "trials.csv")
+    null = 100 * trials[(trials.design == "no effect")].median_relative_change
+    null_lo, null_hi = np.percentile(null, BAND)
 
-    fig, ax = plt.subplots(figsize=(6.5, 2.75))
+    fig, ax = plt.subplots(figsize=(WIDTH, 3.8))
+    ax.axvspan(null_lo, null_hi, color=INK_MUTED, alpha=0.18, lw=0, zorder=0)
     ticks, labels = [], []
     y = 0.0
     for design, title in reversed(SCENARIOS):
-        part = oc[oc.design == design].set_index("detector")
-        truth = 100 * part.loc["truth", "median_relative_change"]
-        top = y + len(DETECTORS) - 0.45
-        ax.plot([truth, truth], [y - 0.45, top], color=INK, lw=1.2, zorder=2)
-        ax.text(
-            truth + 3, top + 0.1, f"the truth: {truth:+.0f}%", fontsize=7.5, color=INK, ha="left"
-        )
-        ax.text(-108, top + 0.12, title, fontsize=8.5, color=INK, fontweight="semibold")
-        for name in reversed(DETECTORS):
-            value = 100 * part.loc[name, "median_relative_change"]
-            ax.plot([truth, value], [y, y], color=detector_color(name), lw=1.0, alpha=0.5, zorder=1)
-            ax.scatter(
-                [value], [y], s=36, color=detector_color(name), zorder=3, edgecolor="white", lw=0.6
+        part = trials[trials.design == design]
+        top = y + len(ROWS) - 0.4
+        ax.text(-112, top + 0.45, title, fontsize=NOTE + 0.5, color=INK, fontweight="semibold")
+        for name in reversed(ROWS):
+            values = 100 * part[part.detector == name].median_relative_change.to_numpy()
+            lo, mid, hi = np.percentile(values, [BAND[0], 50, BAND[1]])
+            colour = INK if name == "truth" else detector_color(name)
+            ax.plot(
+                [lo, hi], [y, y], color=colour, lw=1.6, alpha=0.45, zorder=2, solid_capstyle="round"
             )
+            ax.scatter([mid], [y], s=42, color=colour, zorder=3, edgecolor="white", lw=0.7)
             ax.annotate(
-                f"{value:+.0f}%",
-                xy=(value, y),
-                xytext=(0, -9),
+                f"{mid:+.0f}%",
+                xy=(hi, y),
+                xytext=(7, -1),
                 textcoords="offset points",
-                fontsize=6.8,
-                color=detector_color(name),
-                ha="center",
+                fontsize=NOTE,
+                color=colour,
+                va="center",
             )
             ticks.append(y)
-            labels.append(LABELS[name])
+            labels.append(ROW_LABELS[name])
             y += 1.0
-        y += 1.1
+        y += 1.3
 
-    ax.axvline(0, color=INK_SECONDARY, lw=0.8, ls=":", zorder=0)
+    ax.axvline(0, color=INK_SECONDARY, lw=1.0, ls=":", zorder=1)
     ax.set_yticks(ticks)
-    ax.set_yticklabels(labels, fontsize=7.5)
-    ax.set_ylim(-1.0, y - 0.5)
-    ax.set_xlim(-112, 126)
-    ax.set_xlabel("change in spindles per minute that the detector reported (%)")
+    ax.set_yticklabels(labels)
+    ax.set_ylim(-1.9, y - 0.3)
+    ax.set_xlim(-118, 168)
+    ax.set_xticks([-100, -50, 0, 50, 100])
+    ax.set_xticklabels(["−100%", "−50%", "0", "+50%", "+100%"])
+    ax.set_xlabel("change in spindles per minute that the detector reported")
     ax.grid(axis="x")
     ax.tick_params(axis="y", length=0)
     ax.spines["left"].set_visible(False)
-    ax.set_title("What the four detectors report when we already know the answer")
+    ax.text(
+        null_hi + 4,
+        -1.5,
+        "where a drug that does nothing lands",
+        fontsize=NOTE,
+        color=INK_SECONDARY,
+        ha="left",
+        va="center",
+    )
+
+    print(f"null band {null_lo:+.0f}% to {null_hi:+.0f}%")
+    for design, _ in SCENARIOS:
+        part = trials[trials.design == design]
+        row = {
+            name: np.percentile(
+                100 * part[part.detector == name].median_relative_change, [10, 50, 90]
+            ).round(0)
+            for name in ROWS
+        }
+        print(design, row)
     return fig
 
 

@@ -111,9 +111,18 @@ def diverging_cmap(name: str = "spindlebench_diverging") -> LinearSegmentedColor
     )
 
 
+CONTEXT_SIZES = {"notebook": 10.5, "paper": 8.5, "report": 10.5}
+
+
 def apply_style(context: str = "notebook") -> None:
-    """Install the house matplotlib style; `paper` shrinks fonts for the LaTeX report."""
-    base = 10.5 if context == "notebook" else 8.5
+    """Install the house matplotlib style.
+
+    `paper` shrinks fonts for figures that are scaled down on the page. `report` keeps tick and
+    axis labels at the size of the report's body text, for figures drawn at their final width
+    and included without scaling.
+    """
+    base = CONTEXT_SIZES.get(context, 8.5)
+    ticks = base if context == "report" else base - 1
     mpl.rcParams.update(
         {
             "figure.facecolor": SURFACE,
@@ -145,12 +154,12 @@ def apply_style(context: str = "notebook") -> None:
             "grid.linestyle": "-",
             "xtick.color": INK_SECONDARY,
             "ytick.color": INK_SECONDARY,
-            "xtick.labelsize": base - 1,
-            "ytick.labelsize": base - 1,
+            "xtick.labelsize": ticks,
+            "ytick.labelsize": ticks,
             "xtick.major.size": 0,
             "ytick.major.size": 0,
             "legend.frameon": False,
-            "legend.fontsize": base - 1,
+            "legend.fontsize": ticks - 1,
             "legend.labelcolor": INK,
             "lines.linewidth": 2.0,
             "lines.solid_capstyle": "round",

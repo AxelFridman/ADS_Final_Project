@@ -1,4 +1,8 @@
-"""Shared pieces for the scripts that draw the report's own figures."""
+"""Shared pieces for the scripts that draw the report's own figures.
+
+Every figure is drawn at the width of the report's text block and included at that width, so
+tick and axis labels keep the size they are given here and read as large as the body text.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +15,11 @@ from spindlebench.paths import results_dir
 
 DETECTORS = ("rms", "dual_threshold", "yasa", "a7")
 LABELS = {"rms": "RMS", "dual_threshold": "Dual threshold", "yasa": "YASA", "a7": "A7"}
+FILTER_LABEL = "Our filter"
+WIDTH = 6.77
+NOTE = 9.5
 FIGURES = Path(__file__).resolve().parent.parent / "figures"
+N_GOLD = 355
 
 
 def dreams_records(target_sf: float = 200.0) -> dict[int, object]:

@@ -1,39 +1,45 @@
 \section{Four programs, four answers}
 
-All four detectors we tested do the same two things. They ask how strong the 11--16\,Hz part of the signal is, and whether it stays strong for between half a second and two seconds. What separates them is where they put the bar (Table~\ref{tab:detectors}), and that matters more than it sounds.
+All four detectors start the same way. Band-pass the recording to the spindle band and call the result $x(t)$. The \emph{power} of a stretch of signal is just the average of $x(t)^2$ over it, and the square root of that average is a height in microvolts, the RMS. Every detector asks whether some version of that height is unusually large, and whether it stays large for between half a second and two seconds. What separates them is where they put the bar (Table~\ref{tab:detectors}), and that matters more than it sounds.
 
 \begin{table}[htbp]
 \centering\small
-\caption{The four detectors. ``This night'' means the bar is computed from the recording being scored, so it moves when the recording changes.}
+\caption{The four detectors. $\mu$ and $\sigma$ are the mean and standard deviation of the quantity in front of them. ``Of this night'' means they are computed from the recording being scored, so the bar moves when the recording changes. All four also require the event to last 0.5--2\,s.}
 \label{tab:detectors}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.1cm}X@{}}
 \toprule
-Detector & What it asks, and where the bar comes from \\
+Detector & Definition \\
 \midrule
-RMS \citep{moelle2002} & How much power is in 11--16\,Hz, averaged over 0.2\,s? Fire above $\text{mean} + 1.5\,\text{SD}$ of this night. \\
-Dual threshold \citep{nir2011} & The same with a smoother envelope, but two bars: start above $\text{mean} + 3\,\text{SD}$ of this night and grow out to $\text{mean} + 0.5\,\text{SD}$. \\
-YASA \citep{vallat2021} & Three questions at once: is at least 20\% of the power in the spindle band, does the signal correlate above 0.65 with a 13\,Hz wave, and is it stronger than this night's average? Two of the three must hold, and the numbers are fixed in advance. \\
-A7 \citep{lacourse2019} & Four questions, one about absolute power, which never moves. Two of the four are measured against the 30 seconds around the candidate rather than the whole night. \\
+RMS \citep{moelle2002} &
+$r(t)=\sqrt{\langle x^2\rangle_{0.2\,\text{s}}}$ in 11--16\,Hz. Fire where $r(t) > \mu_r + 1.5\,\sigma_r$, with $\mu_r,\sigma_r$ taken over this night. \\[2pt]
+Dual threshold \citep{nir2011} &
+$e(t)=\lvert\mathcal{H}\{x\}(t)\rvert$, the 11--16\,Hz envelope. Start an event where $e > \mu_e + 3\,\sigma_e$ and grow it out while $e > \mu_e + 0.5\,\sigma_e$, again of this night. \\[2pt]
+YASA \citep{vallat2021} &
+Three tests on 0.3\,s windows: $P_{12\text{--}15}/P_{1\text{--}30}\ge 0.20$, correlation with a 13\,Hz wave $\ge 0.65$, and $r(t) > \mu_r + 1.5\,\sigma_r$. Fire where at least two hold; the first two numbers are fixed in advance. \\[2pt]
+A7 \citep{lacourse2019} &
+Four tests on 0.3\,s windows: $\log_{10} P_{11\text{--}16} > 1.25$, which never moves, plus three $z$-scores above $1.6$, $1.3$ and $0.69$. Each $z$ is taken against the 30\,s around the window instead of the whole night. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.86\textwidth]{figures/who_fired_where.png}
-\caption{The same twenty-five seconds, judged by four programs. Middle: the strength of the 11--16\,Hz signal, and the line RMS computed from this whole recording. Bottom: what each program reported.}
+\includegraphics[width=\textwidth]{figures/who_fired_where.png}
+\caption{The same twenty-five seconds, judged by four programs. Top: the recording, with the experts' marks in orange. Middle: the 11--16\,Hz height $r(t)$, and the one line RMS computed from this whole recording. Bottom: what each program reported.}
 \label{fig:who}
 \end{figure}
 
-\fig{fig:who} puts one stretch of recording through all four. RMS crosses its own line eight times here, but the longest crossing lasts a third of a second and a spindle has to last half a second, so RMS reports nothing. The dual threshold, whose first bar is higher, also reports nothing. A7, which compares each moment with the 30 seconds around it instead of with the night, is the only one that fires at all: it catches three of the four marks. YASA fires twice, once on a mark and once at the end where nobody marked anything.
+\fig{fig:who} puts one stretch of recording through all four. RMS crosses its own line eight times here, but the longest crossing lasts a third of a second and a spindle has to last half a second, so RMS reports nothing. The dual threshold, whose first bar is higher, also reports nothing. A7, which compares each moment with the 30 seconds around it instead of with the night, is the only one that fires at all: it catches three of the four marks. YASA fires twice, once on a mark and once at the end where the experts marked nothing.
 
-That window was picked because it is interesting, but the full picture is not much kinder. Across the eight DREAMS recordings the experts marked 355 spindles. Scoring the way Warby et al.\ do \citep{warby2014}, where a detection matches a mark when they overlap by more than a fifth of their combined span, A7 gets an F1 of 0.70, the dual threshold 0.62, RMS 0.59 and YASA 0.39. The second expert scores 0.70 against the first, so the best program is about as good as another human and the worst is far below. The counts are further apart still: for those 355 spindles, YASA reported 91 events and the most liberal RMS variant 475.
+That window was picked because it is interesting, but the full picture is not much kinder. Across the eight DREAMS recordings the experts marked 355 spindles. We score the way Warby et al.\ do \citep{warby2014}: a detection matches a mark when they overlap by more than a fifth of their combined span, each detection used at most once. That gives a confusion matrix per recording, and F1 is $2\mathrm{TP}/(2\mathrm{TP}+\mathrm{FP}+\mathrm{FN})$. A7 gets 0.70, the dual threshold 0.62, RMS 0.59 and YASA 0.39. The one-fifth rule is a choice like any other, so we checked two measures that avoid it: matched pairs overlap about equally well for everyone (0.70 of their union, against 0.67 between the two experts), and scoring sample by sample instead of event by event, Cohen's $\kappa$ is 0.58 for A7, 0.50 for the dual threshold, 0.46 for RMS and 0.32 for YASA. The ranking does not depend on the rule.
+
+The second expert is the fairest yardstick, and scored against the first they also reach 0.70, meaning they agree about as often as they disagree: of the 253 spindles the first marked, the second found 157, and of the 194 the second marked, 37 were not on the first's list. So the best program agrees with a human about as well as another human does, and the worst is far below. The raw counts are further apart still: for those 355 spindles, YASA reported 91 events and the most sensitive RMS variant 475.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.40\textwidth]{figures/missed_small.png}
-\caption{The 355 expert-marked spindles, split into five groups by height, against the share of each group that each detector found.}
+\includegraphics[width=\textwidth]{figures/missed_small.png}
+\caption{The 355 expert-marked spindles, split into five equal groups by height. Each line gives the share of that group a detector found.}
 \label{fig:missed}
 \end{figure}
 
-\fig{fig:missed} says why. Among the shortest fifth of expert spindles, around 23\uV, RMS finds 4\% and A7 finds 39\%; among the tallest fifth, around 50\uV, RMS finds 90\%. Each program is really an amplitude detector with extra conditions attached, and the small spindles at the bottom of \fig{fig:spindle} are the ones that fall off. Harmless if spindle size never changes; a problem the moment an experiment changes the size of spindles, or of anything else in the same band.
+\fig{fig:missed} says why. Among the shortest fifth of expert spindles, around 23\uV, RMS finds 4\% and A7 finds 39\%; among the tallest fifth, around 50\uV, RMS finds 90\%. Each program is really a height detector with extra conditions attached, and the small spindles at the bottom of \fig{fig:spindle} are the ones that fall off. Harmless if spindle size never changes; a problem the moment an experiment changes the size of spindles, or of anything else in the same band.

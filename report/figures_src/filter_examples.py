@@ -1,114 +1,126 @@
-"""Figure 6: the candidate the filter was surest about, one it rejected, and the scores it gave all 428."""
+"""Figure 6: the score the filter gives each candidate, and what moving the cut-off costs."""
 
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from _common import save
+from _common import N_GOLD, NOTE, WIDTH, save
 
-from spindlebench.datasets.dreams import load_all
-from spindlebench.dsp import bandpass
 from spindlebench.paths import results_dir
-from spindlebench.viz.style import CATEGORICAL, INK_MUTED, INK_SECONDARY, apply_style
+from spindlebench.viz.style import CATEGORICAL, INK, INK_SECONDARY, apply_style
 
 NAME = "filter_examples.png"
-PAD = 0.8
-CLIP = 95.0
+STEPS = np.round(np.arange(0.0, 1.001, 0.01), 2)
 
 
 def build():
-    apply_style("paper")
-    blue, orange, red = CATEGORICAL[0], CATEGORICAL[1], CATEGORICAL[7]
+    apply_style("report")
+    blue, red = CATEGORICAL[0], CATEGORICAL[7]
 
     pred = pd.read_csv(results_dir() / "dreams" / "predictions.csv")
-    records = {r.id: r for r in load_all(target_sf=200.0)}
+    cut = float(pred.threshold.median())
     kept_true = pred[pred.label == 1].keep.mean()
     kept_false = pred[pred.label == 0].keep.mean()
 
-    def fits(row):
-        rec = records[row.recording]
-        a, b = int((row.start - PAD) * rec.sf), int((row.end + PAD) * rec.sf)
-        return np.abs(rec.signal[a:b]).max() < CLIP
+    fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.6), width_ratios=[1.0, 1.0])
 
-    def first_fitting(table):
-        for _, row in table.iterrows():
-            if fits(row):
-                return row
-        return table.iloc[0]
-
-    fig = plt.figure(figsize=(6.5, 2.35))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.0, 1.25], hspace=0.45, wspace=0.2)
-
-    examples = [
-        (
-            first_fitting(pred[pred.label == 1].sort_values("probability", ascending=False)),
-            "the experts marked this one",
-        ),
-        (
-            first_fitting(pred[pred.label == 0].sort_values("probability")),
-            "the experts marked nothing here",
-        ),
-    ]
-    for k, (row, note) in enumerate(examples):
-        rec = records[row.recording]
-        sf = rec.sf
-        a, b = int((row.start - PAD) * sf), int((row.end + PAD) * sf)
-        t = np.arange(a, b) / sf - row.start
-        ax = fig.add_subplot(gs[k, 0])
-        ax.plot(t, rec.signal[a:b], lw=0.6, color=INK_MUTED)
-        ax.plot(
-            t,
-            bandpass(rec.signal, sf, 11.0, 16.0)[a:b],
-            lw=1.0,
-            color=blue if row.label == 1 else red,
-        )
-        ax.axvspan(0, row.end - row.start, color=orange, alpha=0.18, lw=0)
-        ax.set_xlim(t[0], t[-1])
-        ax.set_ylim(-CLIP, CLIP)
-        ax.set_yticks([])
-        ax.grid(False)
-        ax.set_title(f"score {row.probability:.2f} — {note}", fontsize=8)
-        ax.set_xlabel("seconds" if k == 1 else "")
-        if k == 0:
-            ax.set_xticklabels([])
-
-    ax2 = fig.add_subplot(gs[:, 1])
+    ax = axes[0]
     rng = np.random.default_rng(0)
-    for label, y, name, color in (
-        (1, 1.0, "the experts called it a spindle", blue),
-        (0, 0.0, "the experts called it nothing", red),
-    ):
+    for label, y, color in ((1, 1.0, blue), (0, 0.0, red)):
         part = pred[pred.label == label]
-        ax2.scatter(
+        ax.scatter(
             part.probability,
-            y + rng.uniform(-0.16, 0.16, len(part)),
-            s=7,
+            y + rng.uniform(-0.2, 0.2, len(part)),
+            s=9,
             color=color,
             alpha=0.55,
             lw=0,
         )
-        ax2.text(1.04, y, f"{name}\n{len(part)} candidates", fontsize=7.5, color=color, va="center")
-    cut = float(pred.threshold.median())
-    ax2.axvline(cut, color=INK_SECONDARY, lw=1.0, ls="--")
-    ax2.text(
-        cut, 1.52, "keep everything to the right", fontsize=7.5, color=INK_SECONDARY, ha="left"
+    ax.axvline(cut, color=INK_SECONDARY, lw=1.1, ls="--")
+    ax.set_yticks([0, 1])
+    ax.set_yticklabels(["not a spindle", "a spindle"])
+    ax.set_xlim(-0.03, 1.03)
+    ax.set_ylim(-0.6, 1.6)
+    ax.set_xlabel("score the filter gives the candidate")
+    ax.grid(False)
+    ax.text(
+        cut + 0.03,
+        1.48,
+        "kept →",
+        fontsize=NOTE,
+        color=INK_SECONDARY,
+        ha="left",
+        va="center",
     )
-    ax2.annotate(
-        "",
-        xy=(0.42, 1.45),
-        xytext=(0.17, 1.45),
-        arrowprops=dict(arrowstyle="->", color=INK_SECONDARY, lw=0.8),
-    )
-    ax2.set_xlim(-0.03, 1.03)
-    ax2.set_ylim(-0.45, 1.65)
-    ax2.set_yticks([])
-    ax2.set_xlabel("score the filter gives the candidate")
-    ax2.grid(False)
-    ax2.set_title(
-        f"It keeps {kept_true:.0%} of the real spindles and throws away {1 - kept_false:.0%} of the rest"
+    ax.text(
+        1.0,
+        0.42,
+        f"{int((pred.label == 1).sum())} real\n{int((pred.label == 0).sum())} not",
+        fontsize=NOTE,
+        color=INK_SECONDARY,
+        ha="right",
+        va="center",
     )
 
+    ax2 = axes[1]
+    rows = []
+    for t in STEPS:
+        keep = pred.probability >= t
+        rows.append(
+            {
+                "threshold": t,
+                "tp": int((keep & (pred.label == 1)).sum()),
+                "fp": int((keep & (pred.label == 0)).sum()),
+            }
+        )
+    curve = pd.DataFrame(rows)
+    ax2.plot(curve.threshold, curve.tp, lw=2.0, color=blue)
+    ax2.plot(curve.threshold, curve.fp, lw=2.0, color=red)
+    ax2.axhline(N_GOLD, color=INK, lw=1.0, ls=":")
+    ax2.axvline(cut, color=INK_SECONDARY, lw=1.1, ls="--")
+    at_cut = curve.iloc[int(np.argmin(np.abs(curve.threshold - cut)))]
+    ax2.annotate(
+        "real spindles kept",
+        xy=(0.42, float(curve.loc[curve.threshold == 0.42, "tp"].iloc[0])),
+        xytext=(4, 8),
+        textcoords="offset points",
+        fontsize=NOTE,
+        color=blue,
+    )
+    ax2.annotate(
+        "false ones kept",
+        xy=(0.42, float(curve.loc[curve.threshold == 0.42, "fp"].iloc[0])),
+        xytext=(4, 8),
+        textcoords="offset points",
+        fontsize=NOTE,
+        color=red,
+    )
+    ax2.text(
+        0.98,
+        N_GOLD - 10,
+        f"{N_GOLD} the experts marked",
+        fontsize=NOTE,
+        color=INK,
+        ha="right",
+        va="top",
+    )
+    ax2.text(
+        cut + 0.03,
+        165,
+        "our cut-off",
+        fontsize=NOTE,
+        color=INK_SECONDARY,
+        ha="left",
+        va="center",
+    )
+    ax2.set_xlim(0, 1)
+    ax2.set_ylim(0, 400)
+    ax2.set_xlabel("cut-off")
+    ax2.set_ylabel("candidates kept")
+    ax2.grid(axis="y")
+
+    print(f"cut-off {cut:.2f} | at it: tp {int(at_cut.tp)} fp {int(at_cut.fp)}")
     print(f"kept {kept_true:.3f} of the real ones, dropped {1 - kept_false:.3f} of the rest")
     return fig
 

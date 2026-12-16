@@ -22,6 +22,7 @@ MODULES = (
     "missed_small",
     "simulation_truth",
     "filter_examples",
+    "temazepam_nights",
 )
 
 

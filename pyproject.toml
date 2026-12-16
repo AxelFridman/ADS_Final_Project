@@ -27,6 +27,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.4"]
+dl = ["torch>=2.2"]
 notebooks = ["jupyter", "ipykernel", "nbclient", "nbformat", "seaborn>=0.13"]
 
 [project.scripts]
