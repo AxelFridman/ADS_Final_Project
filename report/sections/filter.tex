@@ -1,6 +1,10 @@
-\section{Teaching a small model to clean up}
+\section{Training a model}
 
-Each detector is wrong in its own way, so the obvious move is to let all four talk and then decide. We ran them on the DREAMS recordings and merged every group of overlapping proposals into one candidate, leaving 428 candidates: the experts had marked 286 of them and ignored the other 142. That turns the problem into a yes-or-no question about each candidate, which a small model can learn.
+Each detector makes different kinds of mistakes, so the obvious move is to let all four talk and then decide. We ran them on the DREAMS recordings and merged every group of overlapping proposals into one candidate, which leaves 428 candidates: the experts had marked 286 of them and ignored the other 142.
+
+The cheapest way to decide is to count votes. Keeping every candidate at least one detector proposed already scores 0.73, better than the best single detector at 0.70, because the four miss different spindles. Asking for two votes drops to 0.67, three to 0.51, and all four to 0.27: agreement buys precision and costs much more recall. Soft voting, averaging the detectors' confidences, is not available to us, because these detectors do not produce one. Each answers only whether its bar was crossed, so there is nothing to average.
+
+One limit applies to this whole section. Of the 355 spindles the experts marked, 69 were proposed by nobody. They never become candidates, so no rule and no model downstream can recover them, and the best recall anyone here can reach is 81\%.
 
 \begin{figure}[htbp]
 \centering
@@ -13,19 +17,21 @@ Each detector is wrong in its own way, so the obvious move is to let all four ta
 \node[box, text width=2.2cm, right=0.45cm of d] (e) {keep it if $p$ is above the cut-off};
 \foreach \i/\j in {a/b, b/c, c/d, d/e}{\draw[->, >=latex, black!55] (\i) -- (\j);}
 \end{tikzpicture}
-\caption{The filter. Nothing clever: the four detectors propose, and a linear model decides.}
+\caption{The filter: the four detectors propose, and a linear model decides.}
 \label{fig:pipeline}
 \end{figure}
 
-The 18 numbers describe a candidate without caring how loud the recording is: how long it lasts, how fast it oscillates, how much of its power sits in the spindle band rather than the slower and faster ones, how it compares with the ten seconds around it, and which detectors voted for it. The model multiplies each by a weight, adds them up and squashes the total into a score between zero and one. We trained it leaving one recording out at a time, so no candidate was ever judged by a model that had seen it.
+So instead of counting votes we learned the decision. Each candidate becomes 18 numbers. Four describe its shape: how long it lasts, how fast it oscillates, how many waves it holds and where inside it the biggest one sits. One compares it with its surroundings, its 11--16\,Hz height over the height of the ten seconds around it. Five say where its power sits: we Fourier-transform a two-second window and keep the share of the total falling in delta, theta, alpha, sigma and beta, so they summarise the spectrum rather than being raw coefficients. Three are A7's own relative measures, and the last five are the votes, one per detector plus the total.
+
+What is deliberately missing is any number in microvolts. Height alone is what made these detectors drift when the recording got louder, so we kept only ratios and shares. The model weights the 18 numbers, adds them up and squashes the total into a score between zero and one. We used leave-one-out cross-validation over recordings: eight folds, each scored by a model trained on the other seven, with the cut-off also chosen inside those seven, so nothing was judged by a model or a cut-off that had seen it.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.88\textwidth]{figures/filter_examples.png}
-\caption{Left: the candidate the filter was most sure about, and one it rejected outright. Right: the score it gave all 428 candidates, split by what the experts said about them.}
+\includegraphics[width=\textwidth]{figures/filter_examples.png}
+\caption{Left: the score the filter gave each of the 428 candidates, split by what the experts said about them. Right: how many real and false candidates survive as the cut-off moves. The blue line cannot reach the 355 the experts marked, because 69 of them were never proposed.}
 \label{fig:filter}
 \end{figure}
 
-For something this simple it works well (\fig{fig:filter}). It keeps 94\% of the spindles the experts marked and throws away 54\% of everything else, an F1 of 0.78 --- better than the best single detector at 0.70, and better than the second expert. The right panel shows the limit too: plenty of things the experts ignored still score high, and they are mostly short bursts that look like small spindles.
+For something this simple it works well (\fig{fig:filter}). It keeps 94\% of the spindles the experts marked and throws away 54\% of everything else, an F1 of 0.78: better than the best single detector at 0.70, better than any vote rule, and better than the second expert. Sample by sample its $\kappa$ is 0.64, against 0.53 between the two experts. The right panel shows the limit too: plenty of things the experts ignored still score high, and they are mostly short bursts that look like small spindles.
 
-One of us tried the other obvious idea: a human scorer looks at a picture of the trace, so why not give that picture to a network that is good at pictures? Each candidate was drawn as a five-second image and passed through a ResNet-18 trained on ImageNet, following Fraiwan \citep{fraiwan2024}. It reached 0.76, below the 18 numbers, and it cared too much about the drawing: doubling the display gain, which changes nothing about the sleep, flipped 61\% of its decisions.
+Networks have been the main line of work here since about 2019, trained on hundreds of expert-scored nights: SUMO, a small U-Net trained on a consensus of scorers, beats A7 and most individual experts \citep{kaulen2022}, and SEED reports an F1 near 0.80 on a large database \citep{tapia2024}. We have eight recordings, so we tried the idea at our scale: a small 1D convolutional network reading the trace itself, two channels wide (the recording and its 11--16\,Hz part) over two seconds around each candidate, validated like the logistic model. Alone it reached 0.71. Augmenting each training window with a random gain, time shift and polarity flip, all changes a scorer would ignore, raised it to 0.76; warming it up first on 1951 simulated candidates, where labels are free, raised it to 0.74; doing both gave 0.77. Both tricks helped and neither was enough. With 428 examples the eighteen hand-made numbers still win, and data we can manufacture does not replace scored nights.

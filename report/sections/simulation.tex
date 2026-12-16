@@ -1,16 +1,18 @@
 \section{A test where we knew the answer}
 
-Real sleep has no answer key; the experts are the closest thing to one, and they only agree with each other at 0.70. So we built sleep ourselves: a background shaped like real N2, with spindles inserted at times, sizes and numbers of our choosing. Then we ran a fake clinical trial, 22 simulated people with two nights each and one night ``treated'', repeated 50 times per treatment.
+Real sleep has no answer key, and the two experts only agree with each other as often as they disagree. So we simulated data ourselves: a background shaped like real N2, with spindles inserted at times, sizes and numbers of our choosing.
+
+On that data we ran a fake drug trial. A trial is 22 simulated people, each given a background level, a spindle size and a spindle rate of their own, and each recorded twice: one night untreated and one night treated. People differ, so the comparison is made within a person and then pooled, which is what a crossover trial means. We repeated the whole trial 50 times with fresh people, which is where the bars in \fig{fig:sim} come from: 50 answers to the same question, not one.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.87\textwidth]{figures/simulation_truth.png}
-\caption{Three simulated experiments. The black line is what we actually did to the sleep; the dots are what each detector reported, as the median change over 50 repeats of a 22-person crossover trial.}
+\includegraphics[width=\textwidth]{figures/simulation_truth.png}
+\caption{Three simulated experiments. The dot is the median of 50 repeated trials and the bar covers the middle 80\% of them. The grey band is where a drug that does nothing lands, so a bar clear of it is a result the detector would report as real. The top row of each block counts the spindles we inserted: inserting 25\% more raises the count that a perfect counter sees by 27\%, because only the ones falling inside scored sleep are counted.}
 \label{fig:sim}
 \end{figure}
 
-\fig{fig:sim} shows three of them. When we really did add 25\% more spindles, nobody reported the full change, and A7 reported nothing at all. Counting the spindles we had inserted, a Wilcoxon test called the change significant in 76\% of trials; counting RMS detections it did so in 36\%, and counting A7 detections in 4\%. An effect of a size that papers do report is close to invisible to some of these programs.
+When we really did insert more spindles, every detector understated it and A7 saw nothing at all: its bar sits on top of the null band. An effect of the size papers do report is close to invisible to some of these programs.
 
-The second row is the one we find alarming. We kept the same number of spindles and made each 25\% taller. Nothing happened to the count, and yet RMS reported 16\% more spindles, the dual threshold 12\% and A7 11\%. A change in size comes out as a change in number.
+The second block is the one we find alarming. The number of spindles never changed; we only made each one 25\% taller. Three detectors turned that into more spindles. A change in size comes out as a change in number.
 
-The third row is worse. Here we never touched the spindles; we only made the background noisier in the same 11--16\,Hz band, the way a drug or a different electrode might. YASA reported more than twice as many spindles, and the test called it significant in all 50 trials out of 50, while A7 lost nine spindles in ten and RMS a fifth. Same recording, same spindles, answers pointing in opposite directions.
+The third is worse. Here we never touched the spindles at all, and only raised the background in the same 11--16\,Hz band, the way a drug or a different electrode might. YASA more than doubled its count while A7 lost nine spindles in ten, and both bars are far clear of the null band, so both would be reported as solid findings. Same sleep, same spindles, answers pointing in opposite directions.
