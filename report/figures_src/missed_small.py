@@ -1,11 +1,11 @@
-"""Figure 3: how often each detector finds an expert spindle, by how tall that spindle is."""
+"""Figure 3: the share of the experts' spindles each detector found, by how tall the spindle is."""
 
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from _common import DETECTORS, LABELS, detector_events, save
+from _common import DETECTORS, LABELS, NOTE, WIDTH, detector_events, save
 
 from spindlebench.datasets.dreams import load_all
 from spindlebench.dsp import bandpass
@@ -19,7 +19,7 @@ IOU = 0.2
 
 
 def build():
-    apply_style("paper")
+    apply_style("report")
     rows = []
     for rec in load_all(target_sf=200.0):
         number = int("".join(c for c in rec.id if c.isdigit()))
@@ -37,37 +37,32 @@ def build():
     found = pd.DataFrame(rows)
     found["bin"] = pd.qcut(found.amplitude, BINS, labels=False)
     centres = found.groupby("bin").amplitude.median()
+    sizes = found.groupby("bin").size()
 
-    fig, ax = plt.subplots(figsize=(3.15, 2.45))
+    fig, ax = plt.subplots(figsize=(WIDTH, 2.7))
     for name in DETECTORS:
         recall = found.groupby("bin")[name].mean()
-        ax.plot(
-            centres,
-            recall,
-            marker="o",
-            ms=4,
-            lw=1.4,
-            color=detector_color(name),
-            label=LABELS[name],
-        )
+        ax.plot(centres, recall, marker="o", ms=5, lw=1.8, color=detector_color(name))
         ax.annotate(
             LABELS[name],
-            xy=(centres.iloc[-1] + 0.6, recall.iloc[-1]),
-            fontsize=7.5,
+            xy=(centres.iloc[-1] + 1.2, recall.iloc[-1]),
+            fontsize=NOTE,
             color=detector_color(name),
             va="center",
         )
-    ax.set_xlim(centres.min() - 2, centres.max() + 13)
+    ax.set_xlim(centres.min() - 3, centres.max() + 13)
     ax.set_ylim(0, 1.0)
     ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
-    ax.set_yticklabels(["none", "a quarter", "half", "three quarters", "all"])
-    ax.set_xlabel("how tall the expert's spindle was (µV)")
-    ax.set_title("Small spindles get missed by everyone")
+    ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"])
+    ax.set_xticks([20, 30, 40, 50])
+    ax.set_xlabel("height of the expert's spindle (µV, peak to peak in 11–16 Hz)")
+    ax.set_ylabel("share of them found")
     ax.grid(axis="y")
 
     print(
         f"{len(found)} expert spindles, {found.amplitude.min():.0f}-{found.amplitude.max():.0f} µV"
     )
+    print("group centres", [round(c) for c in centres], "sizes", list(sizes))
     for name in DETECTORS:
         recall = found.groupby("bin")[name].mean()
         print(
